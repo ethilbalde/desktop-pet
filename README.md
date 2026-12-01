@@ -61,7 +61,7 @@ C'est un petit animal qui s'installe sur ton bureau Windows, se balade par-dessu
 | 🐶 | **Le chien** | T'aime. Beaucoup. Tout le temps. Rapporte la balle même quand tu ne l'as pas lancée. |
 | 🐐 | **La chèvre naine** | Pique des crises de folie sans prévenir, saute partout et donne des coups de tête aux fenêtres. Personne ne sait pourquoi. Elle non plus. |
 | 🦦 | **Le furet** | Va trop vite. Chasse ton curseur comme si c'était un ennemi personnel. Fait « dook-dook ». |
-| 🐙 | **Le poulpe** | Huit bras, zéro souci. Rose quand il est content, bleu quand il dort, rouge quand il est fâché, blanc quand il a peur. Chasse les crevettes, rit aux chatouilles, et te répond à l'encre si tu l'agaces. |
+| 🐙 | **Le poulpe** | Huit bras, zéro souci. Rose quand il est content, bleu quand il dort, rouge quand il est fâché, blanc quand il a peur. Chasse poissons, méduses, crevettes et crabes, nage en pleine eau, rit aux chatouilles, et te répond à l'encre si tu l'agaces. |
 
 Chacun a plusieurs pelages, des grimaces (yeux qui louchent, cœurs dans les yeux, langue tirée...) et un **caractère tiré au sort à la naissance** : gourmand, paresseux, câlin, colérique, farceur, cochon... Oui, tu peux tomber sur un furet paresseux et cochon. Non, on ne rembourse pas.
 

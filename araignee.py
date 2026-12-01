@@ -184,11 +184,14 @@ class Sound:
         # --- poulpe
         'bloop': (300, 560, 0.10, 'tone', 0.36, 'pluck', dict(h=((1, 1), (2, 0.15)), arc=True, k=4)),      # « bloup ! » (jet)
         'blub': (420, 520, 0.05, 'tone', 0.22, 'pluck', dict(pulses=3, gap=0.04, notes=(1, 1.19, 1.41), k=4)),   # « blub blub »
+        # --- besoins
+        'whine': (880, 700, 0.42, 'tone', 0.26, 'swell', dict(vib=(6, 0.03), arc=True)),               # « hiii » du chien qui veut sortir
+        'scoop': (0, 0, 0.10, 'noise', 0.16, 'pluck', dict(lp=0.6, pulses=2, gap=0.06, k=6)),         # « shhk shhk » : on ramasse
     }
     # un meme son ne revient pas avant ce delai (secondes) : rien ne tourne en boucle ni ne devient agacant
     COOLDOWN = {'tap': 0.4, 'pop': 0.4, 'ding': 0.8, 'clink': 1.0, 'boing': 2.0, 'buzz': 6.0, 'chirp': 4.0, 'crunch': 1.5,
                 'hiss': 3.0, 'meow': 8.0, 'purr': 5.0, 'snore': 7.0, 'woof': 7.0, 'pant': 5.0, 'bleat': 9.0, 'bleat_s': 6.0,
-                'dook': 7.0, 'dook_s': 5.0, 'bloop': 2.5, 'blub': 4.0}
+                'dook': 7.0, 'dook_s': 5.0, 'bloop': 2.5, 'blub': 4.0, 'whine': 6.0, 'scoop': 0.3}
     RANGE_DB = 36.0                       # 100 % -> 10 % = -32 dB environ
 
     def __init__(self):
@@ -1155,6 +1158,9 @@ class Basket:
         self.x = r - 50 * s
         self.y = b - 40 * s
         self.bounce = 0.0
+        self.litter = False                   # chat, furet : le panier est un bac a litiere
+        self.dirt = 0                         # crottes dans la litiere
+        self.t = 0.0
 
     def hit(self, px, py):
         s = self.s
@@ -1162,9 +1168,66 @@ class Basket:
 
     def update(self, dt):
         self.bounce = max(0.0, self.bounce - dt * 3.0)
+        self.t += dt
+
+    LITTER_CLUMPS = ((-12, -1.0, 0), (9, 0.0, 1), (-2, -1.5, 0), (17, -0.6, 1), (-19, 0.2, 1), (3, 0.4, 0))
+
+    def draw_litter(self, c, hover):
+        """Bac a litiere en plastique : sable, et les petites crottes tant qu'on n'a pas nettoye."""
+        s = self.s * (1.08 if hover else 1.0)
+        x, y = self.x, self.y
+        lift = 4 * s * math.sin(PI * self.bounce) * self.bounce
+        c.create_polygon(rot_ell(x + 2 * s, y + 38 * s, 0, 0, 0, 36 * s, 5 * s, 16), fill='#000000', stipple='gray50', outline='')
+        # paroi du fond (on la voit au-dessus du sable)
+        c.create_polygon(x - 36 * s, y - 9 * s - lift, x + 36 * s, y - 9 * s - lift, x + 34 * s, y + 2 * s, x - 34 * s, y + 2 * s,
+                         fill='#3f9c9c', outline='#1f5f60', width=2)
+        # sable
+        c.create_polygon(rot_ell(x, y + 1 * s, 0, 0, 0, 33 * s, 5.5 * s, 22), fill='#e9dcb8', outline='#c9b88e')
+        for q in range(14):
+            gx = x + ((q * 37) % 60 - 30) * s
+            gy = y + (((q * 13) % 7) - 3) * 0.9 * s
+            c.create_oval(gx - 0.8 * s, gy - 0.6 * s, gx + 0.8 * s, gy + 0.6 * s, fill='#c9b48a', outline='')
+        for i in range(min(self.dirt, len(self.LITTER_CLUMPS))):
+            dx, dy, kd = self.LITTER_CLUMPS[i]
+            px, py = x + dx * s, y + dy * s
+            if kd == 0:                                              # petite crotte
+                c.create_polygon(rot_ell(px, py, 0, 0, 0.2, 4.4 * s, 2.3 * s), fill='#7a4a22', outline='#4a2a12')
+                c.create_oval(px - 1.6 * s, py - 1.6 * s, px + 0.4 * s, py - 0.6 * s, fill='#9a6a3a', outline='')
+            else:                                                    # boule de litiere agglomeree
+                c.create_oval(px - 3.6 * s, py - 2.6 * s, px + 3.6 * s, py + 2.0 * s, fill='#b8a274', outline='#8a7650')
+        self.draw_litter_front(c, hover)
+        if self.dirt >= 2:                                           # ca commence a sentir
+            for q in range(min(3, self.dirt - 1)):
+                bx = x + (-10 + q * 10) * s
+                ph = self.t * 2.2 + q * 1.7
+                pts = []
+                for k in range(7):
+                    yy = y - 12 * s - k * 3.2 * s - (ph % 1.0) * 3 * s
+                    pts += [bx + math.sin(ph + k * 0.9) * 2.6 * s, yy]
+                c.create_line(pts, fill='#8fbf5a', width=max(2, int(1.6 * s)), smooth=True)
+        if hover:
+            fs = -max(11, int(12 * self.s / 0.62))
+            first = 'Clic : nettoyer la litiere' if self.dirt else 'Clic : une proie'
+            for q, txt in enumerate((first, 'Clic droit : menu', 'Ctrl + glisser : nourrir')):
+                yy = y - 30 * s - (2 - q) * (abs(fs) + 3)
+                c.create_text(x + 1, yy + 1, text=txt, fill='#000000', font=('Segoe UI', fs, 'bold'))
+                c.create_text(x, yy, text=txt, fill='#ffffff', font=('Segoe UI', fs, 'bold'))
+
+    def draw_litter_front(self, c, hover):
+        """Paroi avant du bac : redessinee par-dessus l'animal assis dedans (ses pattes sont dans le sable)."""
+        s = self.s * (1.08 if hover else 1.0)
+        x, y = self.x, self.y
+        c.create_polygon(x - 36 * s, y - 2 * s, x + 36 * s, y - 2 * s, x + 32 * s, y + 33 * s, x - 32 * s, y + 33 * s,
+                         fill='#52b8b6', outline='#1f5f60', width=2)
+        c.create_line(x - 34 * s, y + 1.5 * s, x + 34 * s, y + 1.5 * s, fill='#8fe0dc', width=max(2, int(2 * s)))
+        c.create_polygon(rot_ell(x, y + 18 * s, 0, 0, 0, 10 * s, 6 * s, 14), fill='#3f9c9c', outline='')    # patte de chat moulee
+        for dx, dy in ((-7, -7), (-2.5, -9.5), (2.5, -9.5), (7, -7)):
+            c.create_oval(x + (dx - 2.4) * s, y + (18 + dy - 2.2) * s, x + (dx + 2.4) * s, y + (18 + dy + 2.2) * s, fill='#3f9c9c', outline='')
 
     def draw(self, c, hover):
         """Panier de pique-nique en osier : couvercles, anse, tissu vichy rouge, dentelle, noeud."""
+        if self.litter:
+            return self.draw_litter(c, hover)
         s = self.s * (1.08 if hover else 1.0)
         x, y = self.x, self.y
         lift = 6 * s * math.sin(PI * self.bounce) * self.bounce      # couvercles qui se soulèvent
@@ -1251,7 +1314,9 @@ class Fly:
         self.fall_t = 0.0
         self.kind = kind
         P = {'fly': (1.0, 170, 3.6, 4.5, 0.6, 70), 'mosquito': (0.7, 240, 2.2, 3.0, 0.35, 90),
-             'butterfly': (1.5, 95, 8.0, 8.0, 0.95, 14)}[kind]
+             'butterfly': (1.5, 95, 8.0, 8.0, 0.95, 14),
+             'fish': (1.25, 120, 4.0, 5.0, 0.8, 11), 'jelly': (1.35, 48, 5.0, 5.0, 0.6, 3.2)}[kind]
+        self.col = random.choice(FISH_COLS) if kind == 'fish' else random.choice(JELLY_COLS)
         self.sf, base, self.wrap_t, self.eat_t, self.feed, self.prate = P
         self.speed = base * s
         self.spin = ang
@@ -1302,7 +1367,7 @@ class Fly:
             self.goal_t = random.uniform(1.5, 3.0)
         if self.t > 60:
             self.leaving = True
-        tj, tc = {'fly': (40, 6), 'mosquito': (60, 9), 'butterfly': (18, 3)}[self.kind]
+        tj, tc = {'fly': (40, 6), 'mosquito': (60, 9), 'butterfly': (18, 3), 'fish': (22, 3.5), 'jelly': (8, 1.5)}[self.kind]
         self.turn = clamp(self.turn + random.uniform(-1, 1) * dt * tj, -tc, tc)
         steer = self.turn
         if self.leaving:
@@ -1395,6 +1460,66 @@ def _draw_butterfly(c, f, x, y, ang, s):
     _wrap_stripes(c, f, x, y, ang, s * 0.7)
 
 
+FISH_COLS = (('#ffa53a', '#c45a12', '#fff1d8'), ('#4fb3ff', '#1f5f9e', '#e4f4ff'),
+             ('#ffd84a', '#a8861a', '#fff7cf'), ('#ff6f8e', '#a83250', '#ffe1e8'))
+JELLY_COLS = (('#f6b8e4', '#c06aa8'), ('#b9d8ff', '#5f88c8'), ('#c9f2e4', '#4fa88a'))
+
+
+def _draw_fish(c, f, x, y, ang, s):
+    """Petit poisson qui nage dans l'air (le ventre toujours en bas)."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    fl = -1.0 if ca < 0 else 1.0
+
+    def P(lx, ly):
+        return (x + lx * s * ca - ly * fl * s * sa, y + lx * s * sa + ly * fl * s * ca)
+
+    body, dark, light = f.col
+    w = math.sin(f.phase) * 2.6                                         # la queue bat
+    c.create_polygon(*P(-5.5, 0), *P(-11, -4.5 + w), *P(-9.5, w * 0.5), *P(-11, 4.5 + w), fill=body, outline=dark)
+    c.create_polygon(*P(-1.5, -3.4), *P(1.5, -6.2), *P(4, -3.2), fill=body, outline=dark)         # nageoire du dos
+    pts = []
+    for q in range(16):
+        a = 2 * PI * q / 16
+        pts += P(7 * math.cos(a), 3.9 * math.sin(a))
+    c.create_polygon(pts, fill=body, outline=dark)
+    pts = []
+    for q in range(9):                                                   # ventre clair
+        a = PI * q / 8
+        pts += P(5.6 * math.cos(a), 0.6 + 2.6 * math.sin(a))
+    c.create_polygon(pts, fill=light, outline='')
+    c.create_line(*P(1.0, -3.2), *P(0.2, 3.2), fill=dark)                # ouie
+    c.create_polygon(*P(-0.5, 1.0), *P(-3.5, 3.4 + w * 0.3), *P(-1.0, 2.4), fill=dark, outline='')     # petite nageoire
+    ex, ey = P(4.2, -0.9)
+    c.create_oval(ex - 1.5 * s, ey - 1.5 * s, ex + 1.5 * s, ey + 1.5 * s, fill='#ffffff', outline='')
+    c.create_oval(ex - 0.8 * s, ey - 0.8 * s, ex + 0.8 * s, ey + 0.8 * s, fill='#101018', outline='')
+    _wrap_stripes(c, f, x, y, ang, s * 0.8)
+
+
+def _draw_jelly(c, f, x, y, s):
+    """Petite meduse : l'ombrelle pulse, les filaments ondulent dessous."""
+    body, dark = f.col
+    p = 0.5 + 0.5 * math.sin(f.phase)
+    w, h =6.4 * s * (1 + 0.14 * p), 5.4 * s * (1 - 0.12 * p)
+    for k in range(5):                                                   # filaments
+        x0 = x + (-4 + 2 * k) * s * (1 + 0.14 * p)
+        pts = []
+        for q in range(6):
+            yy = y + 1 * s + q * 2.2 * s
+            pts += [x0 + math.sin(f.phase * 0.8 + q * 0.9 + k) * (0.6 + q * 0.35) * s, yy]
+        c.create_line(pts, fill=dark, width=max(1, int(s * 0.7)), smooth=True)
+    pts = []
+    for q in range(13):                                                  # ombrelle
+        a = PI * q / 12
+        pts += [x + math.cos(a) * w, y - math.sin(a) * h]
+    for q in range(1, 8):                                                # bord festonne
+        pts += [x - w + q * 2 * w / 8, y + (1.2 if q % 2 else 0.2) * s]
+    c.create_polygon(pts, fill=body, outline=dark)
+    c.create_oval(x - w * 0.55, y - h * 0.8, x - w * 0.1, y - h * 0.45, fill='#ffffff', outline='')   # reflet
+    for sd in (-1, 1):
+        c.create_oval(x + sd * 2.2 * s - 0.7 * s, y - 2.4 * s, x + sd * 2.2 * s + 0.7 * s, y - 1.0 * s, fill='#3a2a40', outline='')
+    _wrap_stripes(c, f, x, y, 0.0, s * 0.6)
+
+
 def draw_fly(c, f):
     s = f.s * f.size * f.sf
     if f.size <= 0.03:
@@ -1421,6 +1546,12 @@ def draw_fly(c, f):
         return
     if f.kind == 'mosquito':
         _draw_mosquito(c, f, x, y, ang, s)
+        return
+    if f.kind == 'fish':
+        _draw_fish(c, f, x, y, ang, s)
+        return
+    if f.kind == 'jelly':
+        _draw_jelly(c, f, x, y, s)
         return
     flap = 0.5 + 0.5 * abs(math.sin(f.phase))
     tx, ty = x + math.cos(ang) * 0.6 * s, y + math.sin(ang) * 0.6 * s
@@ -4217,6 +4348,9 @@ FERRET_POSES['war'] = dict(sx=14, sy=-11, hx=-14, hy=-10, hdx=25, hdy=-10, ta=-2
 for _P in (POSES, DOG_POSES, GOAT_POSES, FERRET_POSES):
     _P['belly'] = _belly(_P['stand'])
     _P['belly2'] = _belly(_P['stand'], 1.0)
+for _P, _ta in ((POSES, -2.0), (DOG_POSES, -2.1), (GOAT_POSES, -1.5), (FERRET_POSES, -2.0)):
+    _s = _P['sit']                                   # besoins : accroupi, arriere-train bas, queue levee
+    _P['potty'] = dict(_s, sy=_s['sy'] * 0.8, hy=_s['hy'] * 0.7, hdy=_s['hdy'] * 0.82, ta=_ta, curl=0.05, amp=0.04)
 for _k in ('belly', 'belly2'):                       # chevre : tete un peu relevee (les cornes ne rentrent pas dans le sol)
     GOAT_POSES[_k] = dict(GOAT_POSES[_k], hdy=GOAT_POSES[_k]['sy'] + 8, ta=-1.85)
 for _P, _yk in ((POSES, 1.0), (DOG_POSES, 1.0), (GOAT_POSES, 1.0), (FERRET_POSES, 0.95)):
@@ -5213,7 +5347,7 @@ class Toy:
             return
         u = self.u
         k = u / 1.75
-        if self.kind in ('mouse', 'shrimp') and self.pkey is not None:
+        if self.kind in ('mouse', 'shrimp', 'crab') and self.pkey is not None:
             cat = pet.cat
             dcat = abs(cat.x - self.x) if abs(cat.y - self.y) < 60 * u else 1e9
             danger = pet.state in ('stalk', 'chase') and dcat < 160 * u
@@ -5614,14 +5748,18 @@ class Life:
     ENERGY_UP = 0.002           # endormi, il recupere vite
     CLEAN_DOWN = 0.00006
     JOY_DOWN = 0.00018
+    POTTY = 1.0 / (6 * 3600)    # besoin (pipi / caca) : la jauge se remplit en 6 h, il y va quand elle est pleine
+    LITTER_MAX = 3              # litiere : au-dela de 3 crottes, le chat refuse d'y aller
     GROWTH = {'bebe': 0.62, 'jeune': 0.8, 'adulte': 1.0, 'senior': 0.95}
     NAMES = {'oeuf': 'Oeuf', 'bebe': 'Bebe', 'jeune': 'Jeune', 'adulte': 'Adulte', 'senior': 'Senior'}
-    KEYS = ('hunger', 'energy', 'joy', 'clean', 'health', 'born', 'last')
+    KEYS = ('hunger', 'energy', 'joy', 'clean', 'health', 'born', 'last', 'potty')
 
     def __init__(self):
         now = time.time()
         self.born, self.last = now - 10 * 86400, now        # par defaut : un adulte en forme (utile pour les tests)
         self.hunger, self.energy, self.joy, self.clean, self.health = 0.4, 0.9, 0.8, 0.9, 1.0
+        self.potty = 0.2
+        self.litter = 0
         self.egg_t = None
         self.sick = False
         self.traits = []
@@ -5663,6 +5801,10 @@ class Life:
         except Exception:
             L.egg_t = None
         L.sick = bool(d.get('sick', False))
+        try:
+            L.litter = int(clamp(int(d.get('litter', 0)), 0, 6))
+        except Exception:
+            L.litter = 0
         L.name = ' '.join(str(d.get('name') or '').split())[:18]
         tr = d.get('traits')
         L.traits = [t for t in tr if t in TRAITS] if isinstance(tr, list) else random_traits()   # ancienne sauvegarde : on lui en donne
@@ -5676,11 +5818,13 @@ class Life:
             L.energy = min(1.0, L.energy + 0.0004 * el)
             L.clean = min(L.clean, max(0.25, L.clean - cls.CLEAN_DOWN * el * 0.4))
             L.joy = min(L.joy, max(0.25, L.joy - 0.00008 * el))
+            L.potty = min(0.9, L.potty + cls.POTTY * el * 0.5)
         L.last = time.time()
         return L
 
     def dump(self):
-        d = {k: round(float(getattr(self, k)), 4) for k in ('hunger', 'energy', 'joy', 'clean', 'health')}
+        d = {k: round(float(getattr(self, k)), 4) for k in ('hunger', 'energy', 'joy', 'clean', 'health', 'potty')}
+        d['litter'] = int(self.litter)
         d['born'] = self.born
         d['last'] = time.time()
         d['egg_t'] = self.egg_t
@@ -5728,7 +5872,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.1.6'
+VERSION = '1.1.7'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 
 
@@ -6017,7 +6161,17 @@ class CatPet:
         self.rim = None
         self.hover_toy = None
         self.hand_hist = []
+        self.poops = []                                  # crottes a ramasser (par terre ou sur une fenetre)
+        self.hover_poop = None
+        self.potty_ok = 0.0
+        self.out_side = 1
+        self.bk.litter = (self.POTTY == 'litter')
         self.snap_basket()
+
+    # besoins : 'litter' (chat, furet : bac a litiere), 'walk' (chien : il faut le sortir),
+    # 'pellets' (chevre : petites crottes partout), 'ink' (poulpe : un petit nuage, l'eau fait le menage)
+    POTTY = 'litter'
+    OUT_TIME = 12.0                                      # le chien reste dehors 12 s
 
     # ------------------------------------------------------------------ utilitaires
     def web_sig(self):
@@ -6075,7 +6229,7 @@ class CatPet:
 
     def view_for_state(self):
         st = self.state
-        if st in ('pet', 'held', 'defend', 'eat', 'greet', 'dizzy', 'box', 'found', 'rim'):
+        if st in ('pet', 'held', 'defend', 'eat', 'greet', 'dizzy', 'box', 'found', 'rim', 'wantout'):
             return 'front'
         if st == 'idle':
             return self.idle_view
@@ -6105,6 +6259,8 @@ class CatPet:
         return dx * k, dy * k
 
     def over_cat(self):
+        if self.state == 'outing' and self.sub == 'b':           # dehors : on ne le voit pas
+            return False
         if self.state == 'rim' and self.rim:                       # seule la partie visible au-dessus du rebord compte
             w = self.win_by.get(self.rim['hw'])
             if w:
@@ -6124,7 +6280,10 @@ class CatPet:
             if wt > t + 100 * u and wr - wl >= 250:
                 pl.append(dict(key=('win', hw), x0=wl + 8, x1=wr - 8, y=wt))
         bk = self.bk
-        pl.append(dict(key=('basket', 0), x0=bk.x - 24 * bk.s, x1=bk.x + 24 * bk.s, y=bk.y - 17 * bk.s))
+        if bk.litter:                                    # bac a litiere : on marche dans le sable
+            pl.append(dict(key=('basket', 0), x0=bk.x - 26 * bk.s, x1=bk.x + 26 * bk.s, y=bk.y + 1 * bk.s))
+        else:
+            pl.append(dict(key=('basket', 0), x0=bk.x - 24 * bk.s, x1=bk.x + 24 * bk.s, y=bk.y - 17 * bk.s))
         self.plats = pl
 
     def plat(self, key):
@@ -6151,6 +6310,8 @@ class CatPet:
             T = 0.45 + dist * 0.0004
         a.vx = dx / T
         a.vy = (dy - 0.5 * g * T * T) / T
+        if ct.pkey is not None and abs(dy) > 8 * self.u:
+            ct.from_key = ct.pkey                                    # il quitte cette fenetre : ne pas y « re-atterrir » aussitot
         ct.pkey = None
         ct.dir = 1 if dx >= 0 else -1
 
@@ -6174,6 +6335,7 @@ class CatPet:
                 ct.pkey = None
                 a.vy = 0.0
             else:
+                ct.from_key = None
                 ct.x += p['x0'] - ct.px0
                 ct.px0 = p['x0']
                 ct.y = p['y']
@@ -6204,7 +6366,10 @@ class CatPet:
             a.vx = -a.vx * 0.3
         if a.vy >= 0:
             best = None
+            fk = getattr(ct, 'from_key', None)
             for p in self.plats:
+                if p['key'] == fk:
+                    continue
                 if py <= p['y'] + 3 and ct.y >= p['y'] and p['x0'] - 4 * u <= ct.x <= p['x1'] + 4 * u:
                     if best is None or p['y'] < best['y']:
                         best = p
@@ -6212,6 +6377,7 @@ class CatPet:
                 best = self.plats[0]
                 ct.x = clamp(ct.x, best['x0'], best['x1'])
             if best is not None:
+                ct.from_key = None
                 ct.pkey = best['key']
                 ct.px0 = best['x0']
                 ct.y = best['y']
@@ -6250,6 +6416,12 @@ class CatPet:
                 return self.set_state('box_go')
             if nxt == 'zoom' and self.now < self.zoom_end:
                 return self.set_state('zoom')
+            if nxt == 'potty':
+                if self.cat.pkey == ('basket', 0):
+                    return self.set_state('potty_go')
+                return self.go_idle(0.5)
+            if nxt == 'outing':
+                return self.start_outing()
             return self.go_idle(0.5)
         if self.state == 'stalk' and self.sub == 'c':                    # bond manqué
             self.hunt_ok = self.now + 3
@@ -6291,8 +6463,9 @@ class CatPet:
         btn = bool(self.getbtn())
         pressed = btn and not self.btn_prev
         self.btn_prev = btn
-        hover = self.state not in ('held',) and self.over_cat()
-        self.hover_bk = (not hover) and self.bk.hit(self.cur[0], self.cur[1])
+        poop_hit = self.poop_at(self.cur[0], self.cur[1]) if (self.poops and self.hand_toy is None) else None
+        hover = self.state not in ('held',) and poop_hit is None and self.over_cat()    # une crotte sous le pointeur passe avant
+        self.hover_bk = (not hover) and poop_hit is None and self.bk.hit(self.cur[0], self.cur[1])
         self.hover_toy = None if (hover or self.hover_bk or self.hand_toy is not None) else self.toy_at(self.cur[0], self.cur[1])
         bud = self.buddy
         bud_hover = False
@@ -6301,8 +6474,9 @@ class CatPet:
             bud_hover = bud.state == 'held' or (bl_ <= self.cur[0] <= br_ and bt_ <= self.cur[1] <= bb_)
         if bud_hover:
             self.hover_toy = None
+        self.hover_poop = None if (hover or self.hover_bk or bud_hover or self.hover_toy is not None) else poop_hit
         self.interactive = (hover or self.state == 'held' or self.hover_bk or self.bk_press is not None
-                            or self.hover_toy is not None or bud_hover
+                            or self.hover_toy is not None or bud_hover or self.hover_poop is not None
                             or (self.menu_open and self.over_menu()) or self.hand_toy is not None)
         btn2 = bool(self.getbtn2())
         pressed2 = btn2 and not self.btn2_prev
@@ -6361,6 +6535,8 @@ class CatPet:
             o.pkey = None
             self.hand_toy = o
             self.hand_hist = []
+        elif pressed and not consumed and self.hover_poop is not None:
+            self.pick_poop(self.hover_poop)                      # on ramasse la crotte
         elif pressed and not consumed and self.hover_bk and self.bk_press is None:
             if self.getctrl() and self.hand_toy is None:
                 self.hand_toy = self.new_toy(held=True)
@@ -6377,21 +6553,27 @@ class CatPet:
                     self.bk.y = clamp(self.cur[1] + self.bk_off[1], t + 46 * s, b - 30 * s)
             else:
                 if not self.bk_drag:
-                    self.spawn_toy()
+                    if self.bk.litter and self.life.litter > 0:
+                        self.clean_litter()                      # litiere sale : un clic la nettoie
+                    else:
+                        self.spawn_toy()
                 else:
                     self.snap_basket()
                     self.save_config()
                 self.bk_press = None
         self.update_hand_toy(btn)
-        self.pointer_sense(dt, pressed and not consumed and not hover and not self.hover_bk and self.hover_toy is None)
+        self.pointer_sense(dt, pressed and not consumed and not hover and not self.hover_bk and self.hover_toy is None
+                           and self.hover_poop is None)
         self.bk.update(dt)
+        self.bk.dirt = self.life.litter
+        self.poops_tick(dt)
         if self.paused:
             self.vx = 0.0
             return
 
         getattr(self, 'st_' + self.state)(dt)
         self.face_update(dt)
-        if self.state not in ('held', 'climb', 'rim'):
+        if self.state not in ('held', 'climb', 'rim', 'outing'):
             self.physics(dt)
         grounded = self.grounded()
         spd = abs(self.vx) if grounded else 0.0
@@ -6940,7 +7122,7 @@ class CatPet:
         else:
             hx, hy = ct.T(ct.P['hdx'], ct.P['hdy'])
             for o in self.prey_list():                           # on l'approche d'une mouche, d'un papillon... : hop !
-                if isinstance(o, Toy) and o.kind not in ('fly', 'butterfly', 'mosquito', 'mouse', 'shrimp'):
+                if isinstance(o, Toy) and o.kind not in ('fly', 'butterfly', 'mosquito', 'fish', 'jelly', 'mouse', 'shrimp', 'crab'):
                     continue
                 px, py = self.prey_pos(o)
                 if math.hypot(px - hx, py - hy) < 40 * u:
@@ -6966,7 +7148,7 @@ class CatPet:
         else:
             o.state = 'gone'
             self.toys = [x for x in self.toys if x is not o]
-            feed = 0.18 if o.kind in ('mouse', 'shrimp') else 0.08
+            feed = 0.18 if o.kind in ('mouse', 'shrimp', 'crab') else 0.08
         self.hunger = max(0.0, self.hunger - feed)
         if hasattr(self, 'life'):
             self.life.joy = min(1.0, self.life.joy + 0.06)
@@ -7034,7 +7216,7 @@ class CatPet:
         kind = kind or random.choices(['fly', 'butterfly', 'mouse', 'yarn'], [0.35, 0.15, 0.25, 0.25])[0]
         bk, u = self.bk, self.u
         x, y = bk.x, bk.y - 17 * bk.s
-        if kind in ('fly', 'butterfly'):
+        if kind in ('fly', 'butterfly', 'mosquito', 'fish', 'jelly'):
             obj = Fly(x, y - 10 * u, random.uniform(-PI / 2 - 0.6, -PI / 2 + 0.6), self.s, kind)
             if held:
                 obj.state = 'held'
@@ -7058,7 +7240,7 @@ class CatPet:
 
     def toy_at(self, x, y):
         for o in self.toys:
-            if o.kind in ('yarn', 'mouse', 'shrimp') and o.state == 'live':
+            if o.kind in ('yarn', 'mouse', 'shrimp', 'crab') and o.state == 'live':
                 if abs(x - o.x) < 24 * self.u and -6 * self.u < (o.y - y) < 26 * self.u:
                     return o
             elif o.kind == 'bowl' and o.state == 'live':                 # la gamelle se prend et se deplace aussi
@@ -7113,7 +7295,7 @@ class CatPet:
                 o.y = p['y']
                 nx = o.x + o.vx * dt
                 if nx < p['x0'] or nx > p['x1']:
-                    if o.kind in ('mouse', 'shrimp'):
+                    if o.kind in ('mouse', 'shrimp', 'crab'):
                         o.dir = -o.dir
                         nx = clamp(nx, p['x0'], p['x1'])
                         o.vx = -o.vx
@@ -7235,7 +7417,7 @@ class CatPet:
             if isyarn and abs(d) < 44 * u and abs(ct.y - o.y) < 40 * u:
                 return self.set_state('bat')
             near = abs(d) <= (120 if not isyarn else 60) * u
-            sp_ = 235 if (isinstance(o, Toy) and o.kind in ('mouse', 'shrimp')) else 170
+            sp_ = 235 if (isinstance(o, Toy) and o.kind in ('mouse', 'shrimp', 'crab')) else 170
             self.vx = ct.dir * (sp_ if not near else 110) * k if abs(d) > (110 if not isyarn else 40) * u else 0.0
             if not isyarn and abs(d) <= 135 * u and ct.y - py < 340 * k and py - ct.y < 60 * u:
                 self.sub, self.sub_t = 'b', self.now
@@ -7265,7 +7447,7 @@ class CatPet:
             self.eat_feed = o.feed * 0.9
             self.sound('crunch')
             self.set_state('eat')
-        elif o.kind == 'shrimp':                                 # une crevette : avalee sur place
+        elif o.kind in ('shrimp', 'crab'):                       # une crevette, un crabe : avale sur place
             o.state = 'gone'
             self.toys = [x for x in self.toys if x is not o]
             self.eat_feed = 0.3
@@ -7397,7 +7579,7 @@ class CatPet:
     # ------------------------------------------------------------------ se cache derriere la fenetre du dessus
     def rim_window(self):
         for hw, wl, wt, wr, wb in self.windows:                  # de la plus haute a la plus basse
-            if wr - wl >= 250 and wt > self.area[1] + 75 * self.u:
+            if wr - wl >= 250 and wt > self.area[1] + 75 * self.u and self.plat(('win', hw)) is not None:
                 return (hw, wl, wt, wr, wb)
         return None
 
@@ -7514,6 +7696,8 @@ class CatPet:
         l, t, r, b = self.area
         opts = []
         for hw, wl, wt, wr, wb in self.windows:
+            if self.plat(('win', hw)) is None:                         # pas de place pour se poser en haut : inutile de grimper
+                continue
             if wr - wl < 250 or wt < t + 70 * u or (only is None and (wt < t + 120 * u or wb < b - 100 * u)) or (only is not None and hw != only):
                 continue
             if wl - 18 * u > l + 10 * u:
@@ -8111,6 +8295,7 @@ class CatPet:
             o.empty_t = self.now
             self.feed_pet = 0.0
             self.hunger = max(0.0, self.hunger - 0.85)
+            self.life.potty = min(1.0, self.life.potty + 0.02)     # ventre plein : un tout petit peu plus vite
             self.hearts.append([ct.x + ct.dir * 14 * u, ct.y - 62 * u, 0.0])
             self.sound('meow')
             self.say('Je suis repu...')
@@ -8147,6 +8332,365 @@ class CatPet:
             self.feed_heart_t = 0.0
             self.hearts.append([ct.x + random.uniform(-12, 12) * u, ct.y - 50 * u, 0.0])
             self.sound('purr')
+
+    # ------------------------------------------------------------------ besoins (jauge « Besoin »)
+    # chat, furet : bac a litiere a nettoyer (trop sale, il fait a cote) ; chien : il faut le sortir (sinon accident) ;
+    # chevre : petites crottes ou elle se trouve, a ramasser ; poulpe : un petit nuage, rien a nettoyer.
+    POTTY_CALM = ('idle', 'walk', 'loaf', 'groom', 'stretch')
+
+    def potty_decide(self):
+        """Appele quand il choisit quoi faire : y va-t-il ?"""
+        L = self.life
+        if self.now < self.potty_ok or L.egg_t is not None or self.cat.pkey is None:
+            return False
+        k, p = self.POTTY, L.potty
+        full = p >= 0.999                                        # la jauge est pleine (6 h)
+        if k == 'litter' and full:
+            return self.start_potty()
+        if k == 'walk':
+            if full:                                             # on ne l'a pas sorti a temps
+                return self.start_accident()
+            if p > 0.85 and random.random() < 0.35:              # il reclame pendant la derniere heure
+                self.potty_ok = self.now + 25
+                self.set_state('wantout')
+                return True
+        if k == 'pellets' and full:
+            return self.start_accident()
+        if k == 'ink' and full:
+            return self.potty_ink()
+        if k == 'drops' and full:
+            return self.start_accident()
+        return False
+
+    def start_potty(self):
+        """Chat, furet : va a la litiere (saute dedans si besoin)."""
+        ct, u, L = self.cat, self.u, self.life
+        if L.litter >= L.LITTER_MAX:                             # trop sale : il refuse... et fait a cote
+            self.say(random.choice(('Ma litiere est sale !', 'Beurk, pas la-dedans !')))
+            self.sound('meow')
+            if ct.pkey == ('basket', 0):                         # il en sort d'abord, et fera a cote
+                self.potty_ok = self.now + 3
+                gp = self.plats[0]
+                sd = 1 if self.bk.x < (gp['x0'] + gp['x1']) / 2 else -1
+                self.jump_to = (clamp(self.bk.x + sd * 80 * u, gp['x0'] + 30 * u, gp['x1'] - 30 * u), gp['y'])
+                self.set_state('jump')
+                return True
+            return self.start_accident()
+        bp = self.plat(('basket', 0))
+        if bp is None:
+            return False
+        if ct.pkey == ('basket', 0):
+            self.set_state('potty_go')
+            return True
+        ok, tx = self.reachable(bp, self.bk.x)
+        if not ok:
+            if L.potty >= 1.0:
+                return self.start_accident()
+            self.potty_ok = self.now + 6
+            if ct.pkey != ('ground', 0):                         # trop loin : il redescend d'abord
+                gp = self.plats[0]
+                self.jump_to = (clamp(ct.x, gp['x0'] + 30 * u, gp['x1'] - 30 * u), gp['y'])
+                self.set_state('jump')
+                return True
+            return False
+        self.jump_to = (clamp(self.bk.x, bp['x0'] + 4 * u, bp['x1'] - 4 * u), bp['y'])
+        self.then = 'potty'
+        self.set_state('jump')
+        return True
+
+    def st_potty_go(self, dt):
+        ct, u = self.cat, self.u
+        if ct.pkey != ('basket', 0):
+            return self.go_idle(0.5)
+        d = self.bk.x - ct.x
+        ct.set_pose('stand')
+        ct.dir = 1 if d >= 0 else -1
+        self.vx = ct.dir * 60 * (u / 1.75) if abs(d) > 4 * u else 0.0
+        if abs(d) <= 4 * u or self.edge or self.state_t > 5:
+            self.vx = 0.0
+            self.set_state('potty')
+
+    def litter_chips(self, n=2):
+        ct, u = self.cat, self.u
+        for _ in range(n):
+            self.sparks.append([ct.x - ct.dir * random.uniform(4, 16) * u, ct.y - 2 * u, -ct.dir * random.uniform(30, 90),
+                                -random.uniform(120, 260), 0.0, 'chip'])
+
+    def st_potty(self, dt):
+        """Dans la litiere : il gratte, s'accroupit (l'air concentre), puis recouvre."""
+        ct, u, t = self.cat, self.u, self.state_t
+        self.vx = 0.0
+        if ct.pkey != ('basket', 0):                              # on l'a deplace : il ira plus tard
+            self.potty_ok = self.now + 5
+            return self.go_idle(0.5)
+        if t < 1.4:                                              # creuse un petit trou
+            ct.set_pose('crouch', 8)
+            ct.paw = abs(math.sin(t * 9))
+            if int(t * 6) != int((t - dt) * 6):
+                self.litter_chips()
+        elif t < 4.6:                                            # accroupi, tres concentre
+            ct.paw = 0.0
+            ct.set_pose('potty', 6)
+            ct.eyes = 'closed' if t > 2.2 else 'open'
+            ct.squash = 0.04 * abs(math.sin(t * 3))
+        elif t < 6.4:                                            # se retourne et recouvre
+            if self.sub == 'a':
+                self.sub = 'b'
+                ct.dir = -ct.dir
+                L = self.life
+                L.litter = min(6, L.litter + 1)
+                L.potty = 0.0
+                self.sound('scoop')
+            ct.set_pose('crouch', 8)
+            ct.eyes = 'open'
+            ct.paw = abs(math.sin(t * 11))
+            if int(t * 7) != int((t - dt) * 7):
+                self.litter_chips()
+        else:
+            ct.paw = 0.0
+            self.potty_ok = self.now + 30
+            self.say(random.choice(('Ahh, ca va mieux !', 'Fait !', 'Hop !')))
+            if random.random() < 0.35:                           # la petite course folle d'apres la litiere
+                return self.start_zoom()
+            self.start_jump_random()
+
+    def start_accident(self):
+        """Il fait la ou il est (chevre : normal ; chat/furet/chien : un accident)."""
+        if self.cat.pkey is None:
+            return False
+        self.set_state('poop_floor')
+        return True
+
+    def st_poop_floor(self, dt):
+        ct, u, t, L = self.cat, self.u, self.state_t, self.life
+        self.vx = 0.0
+        quick = self.POTTY in ('pellets', 'drops')
+        dur = 1.6 if quick else 3.2
+        ct.set_pose('potty', 6)
+        ct.eyes = 'closed' if t > 0.6 else 'open'
+        if t > dur and self.sub == 'a':
+            self.sub = 'b'
+            p = self.cur_plat() or self.plats[0]
+            self.add_poop(ct.x - ct.dir * (14 if quick else 18) * u, p, 'poop' if not quick else ('drops' if self.POTTY == 'drops' else 'pellets'))
+            L.potty = 0.0
+            self.potty_ok = self.now + 30
+            if quick:
+                if self.POTTY == 'drops':
+                    self.sound('blub')
+                    if random.random() < 0.4:
+                        self.say(random.choice(('Pfiou...', 'Blub !', 'Ni vu ni connu !')))
+                elif random.random() < 0.3:
+                    self.sound('bleat_s')
+            else:
+                L.joy = max(0.0, L.joy - 0.1)
+                self.say(random.choice(('Oups...', 'Pardon...', 'J ai pas pu attendre...')))
+        if self.sub == 'b':
+            ct.set_pose('stand', 8)
+            ct.eyes = 'open' if quick else 'closed'
+            if t > dur + (0.4 if quick else 1.4):
+                if quick:
+                    self.start_walk(ct.x + ct.dir * random.uniform(80, 180) * u)
+                else:
+                    self.go_idle(random.uniform(1.5, 3), 'sit')
+
+    def add_poop(self, x, p, kind):
+        x = clamp(x, p['x0'] + 6 * self.u, p['x1'] - 6 * self.u)
+        if len(self.poops) >= 12:
+            self.poops.pop(0)
+        self.poops.append(dict(x=x, y=p['y'], key=p['key'], off=x - p['x0'], kind=kind, t=0.0,
+                               seed=random.uniform(0, 6.28)))
+
+    def poops_tick(self, dt):
+        for o in self.poops:
+            o['t'] += dt
+            p = self.plat(o['key'])
+            if p is None:                                        # la fenetre a disparu : elle tombe par terre
+                p = self.plats[0]
+                o['key'] = p['key']
+                o['off'] = clamp(o['x'], p['x0'] + 4, p['x1'] - 4) - p['x0']
+            o['x'], o['y'] = p['x0'] + o['off'], p['y']
+            if o.get('fall') is not None:                        # lachee en nageant : elle coule jusqu'en bas
+                o['fv'] = o.get('fv', 0.0) + 160 * self.u * dt
+                o['fall'] += min(o['fv'], 260 * self.u) * dt
+                if o['fall'] >= p['y']:
+                    o['fall'] = None
+                else:
+                    o['y'] = o['fall']
+
+    def drop_poop_swim(self):
+        """Poulpe en train de nager : il lache ses petites crottes, qui coulent sur ce qu'il y a en dessous."""
+        ct, u, L = self.cat, self.u, self.life
+        x, y = ct.T(0.0, 6.0)
+        below = [q for q in self.plats if q['y'] >= y and q['x0'] + 6 * u <= x <= q['x1'] - 6 * u]
+        p = min(below, key=lambda q: q['y']) if below else self.plats[0]
+        self.add_poop(x, p, 'drops')
+        self.poops[-1]['fall'] = y
+        L.potty = 0.0
+        self.potty_ok = self.now + 30
+        self.sound('blub')
+        if random.random() < 0.5:
+            self.say(random.choice(('Oups... en pleine nage !', 'Blub !', 'Pfiou...')))
+
+    def poop_at(self, x, y):
+        u = self.u
+        for o in reversed(self.poops):
+            if abs(x - o['x']) < 12 * u and -4 * u < o['y'] - y < 14 * u:
+                return o
+        return None
+
+    def pick_poop(self, o):
+        if o in self.poops:
+            self.poops.remove(o)
+        self.sound('scoop')
+        for q in range(4):
+            self.sparks.append([o['x'] + random.uniform(-8, 8) * self.u, o['y'] - 6 * self.u, random.uniform(-30, 30),
+                                -random.uniform(30, 70), -q * 0.04, 'star'])
+        if not self.poops and self.state not in ('sleep', 'outing'):
+            self.hearts.append([self.cat.x, self.cat.y - 70 * self.u, 0.0])
+
+    def sweep_poops(self):
+        n = len(self.poops)
+        for o in list(self.poops):
+            self.pick_poop(o)
+        return n
+
+    def clean_litter(self):
+        L = self.life
+        dirty = L.litter
+        L.litter = 0
+        self.bk.bounce = 1.0
+        self.sound('scoop')
+        for q in range(5):
+            self.sparks.append([self.bk.x + random.uniform(-20, 20) * self.bk.s, self.bk.y - 6 * self.bk.s,
+                                random.uniform(-30, 30), -random.uniform(30, 80), -q * 0.04, 'star'])
+        if dirty >= 2 and self.state not in ('sleep',):
+            self.hearts.append([self.cat.x, self.cat.y - 70 * self.u, 0.0])
+            self.say('Merci !')
+
+    def potty_ink(self):
+        """Poulpe : un petit nuage, il s'en va avec l'eau."""
+        ct, u, L = self.cat, self.u, self.life
+        x, y = ct.T(0.0, -4.0)
+        dumbo = getattr(ct, 'dumbo', False)
+        for q in range(7 if not dumbo else 5):
+            a = random.uniform(PI * 0.15, PI * 0.85)
+            sp = random.uniform(8, 30)
+            self.sparks.append([x - ct.dir * 8 * u, y, -ct.dir * math.cos(a) * sp, math.sin(a) * sp * 0.4 - 6, -q * 0.05,
+                                'bubble' if dumbo else 'ink'])
+        L.potty = 0.0
+        self.potty_ok = self.now + 30
+        self.sound('blub')
+        self.say(random.choice(('Pfiou...', 'Blub !', 'Ni vu ni connu !')))
+        self.go_idle(random.uniform(1, 2))
+        return True
+
+    # --- chien : il demande a sortir, on clique « Sortir », il part faire un tour hors de l'ecran
+    def st_wantout(self, dt):
+        ct, u, t = self.cat, self.u, self.state_t
+        self.vx = 0.0
+        ct.set_pose('beg' if int(t * 1.2) % 3 == 1 else 'sit', 6)
+        ct.dir = 1 if self.cur[0] > ct.x else -1
+        ct.wag = 0.6
+        if self.sub == 'a':
+            self.sub = 'b'
+            self.say(random.choice(('Je veux sortir !', 'Pipi ! Sortir !', 'Dehors, vite !')))
+        if int(t * 0.8) != int((t - dt) * 0.8):
+            self.sound('whine')
+        if t > 5.0:
+            self.go_idle(random.uniform(2, 4), 'sit')
+
+    def start_outing(self):
+        ct, u = self.cat, self.u
+        if self.state == 'outing' or ct.pkey is None:
+            return False
+        l, t_, r, b = self.area
+        gp = self.plats[0]
+        if ct.pkey != ('ground', 0):                             # d'abord, redescendre par terre
+            self.jump_to = (clamp(ct.x, gp['x0'] + 30 * u, gp['x1'] - 30 * u), gp['y'])
+            self.then = 'outing'
+            self.set_state('jump')
+            return True
+        self.out_side = -1 if ct.x - l < r - ct.x else 1         # le bord le plus proche
+        self.set_state('outing')
+        self.sound('woof')
+        self.say(random.choice(('Promenade !', 'Youpi, dehors !', 'On sort !')))
+        return True
+
+    def st_outing(self, dt):
+        ct, u = self.cat, self.u
+        l, t_, r, b = self.area
+        gp = self.plats[0]
+        k = u / 1.75
+        ct.pkey, ct.px0, ct.y = gp['key'], gp['x0'], gp['y']
+        if self.sub == 'a':                                       # trottine jusqu'au bord... et sort
+            ct.dir = self.out_side
+            ct.set_pose('stand')
+            ct.wag = 1.0
+            self.vx = ct.dir * 190 * k
+            ct.x += self.vx * dt
+            if ct.x < l - 70 * u or ct.x > r + 70 * u:
+                self.sub, self.sub_t = 'b', self.now
+                self.vx = 0.0
+        elif self.sub == 'b':                                     # dehors (on ne le voit plus)
+            self.vx = 0.0
+            if self.now - self.sub_t > self.OUT_TIME:
+                L = self.life
+                L.potty = 0.0
+                L.joy = min(1.0, L.joy + 0.15)
+                L.energy = max(0.0, L.energy - 0.03)
+                self.potty_ok = self.now + 40
+                self.sub = 'c'
+                ct.dir = -self.out_side
+        else:                                                     # revient, tout content
+            ct.dir = -self.out_side
+            ct.set_pose('stand')
+            ct.wag = 1.2
+            self.vx = ct.dir * 150 * k
+            ct.x += self.vx * dt
+            if l + 110 * u < ct.x < r - 110 * u:
+                self.vx = 0.0
+                self.hearts.append([ct.x, ct.y - 70 * u, 0.0])
+                self.sound('woof')
+                self.say(random.choice(('Ca va mieux !', 'Merci pour la balade !', 'Trop bien dehors !')))
+                self.go_idle(random.uniform(2, 3), 'sit')
+
+    def draw_poops(self, c):
+        u = self.u
+        for o in self.poops:
+            x, y = o['x'], o['y']
+            hov = o is self.hover_poop
+            k = u * (1.15 if hov else 1.0)
+            if o['kind'] == 'drops':                             # petites crottes du poulpe
+                for dx, dy, r_ in ((-3.2, -1.8, 2.1), (1.6, -1.9, 2.3), (-0.6, -4.6, 1.9), (4.6, -1.4, 1.5)):
+                    c.create_oval(x + (dx - r_) * k, y + (dy - r_ * 0.85) * k, x + (dx + r_) * k, y + (dy + r_ * 0.85) * k,
+                                  fill='#6e4424', outline='#3e2410')
+                c.create_oval(x - 1.4 * k, y - 5.6 * k, x - 0.2 * k, y - 5.0 * k, fill='#9a6a42', outline='')
+            elif o['kind'] == 'pellets':                         # petites billes de chevre
+                k *= 1.5
+                for q, (dx, dy) in enumerate(((-5, -1.6), (-1, -1.4), (3, -1.7), (6.5, -1.3), (1, -4.2), (-3, -4.0))):
+                    c.create_oval(x + (dx - 1.7) * k, y + (dy - 1.5) * k, x + (dx + 1.7) * k, y + (dy + 1.5) * k,
+                                  fill='#4a3220', outline='#2a1a10')
+            else:                                                # petit tas en spirale
+                for w, h, yy in ((7.5, 3.2, -2.6), (5.6, 2.8, -5.6), (3.6, 2.4, -8.2)):
+                    c.create_oval(x - w * k, y + (yy - h) * k, x + w * k, y + (yy + h) * k, fill='#7a4a22', outline='#4a2a12')
+                c.create_polygon(x - 1.2 * k, y - 10 * k, x + 0.8 * k, y - 13 * k, x + 1.8 * k, y - 9.6 * k, fill='#7a4a22', outline='#4a2a12')
+                c.create_oval(x - 3 * k, y - 7.4 * k, x - 1 * k, y - 6.4 * k, fill='#a8744a', outline='')
+            if o['t'] > 20:                                      # ca sent...
+                for q in range(2):
+                    ph = self.now * 2 + o['seed'] + q * 2.4
+                    bx = x + (-4 + q * 8) * u
+                    pts = []
+                    for j in range(6):
+                        pts += [bx + math.sin(ph + j * 0.9) * 2.2 * u, y - 13 * u - j * 2.6 * u - (ph % 1.0) * 2 * u]
+                    c.create_line(pts, fill='#8fbf5a', width=max(2, int(1.3 * u)), smooth=True)
+            if o['t'] > 60:                                      # ... une mouche tourne autour
+                ang = self.now * 5 + o['seed']
+                fx, fy = x + math.cos(ang) * 11 * u, y - 16 * u + math.sin(ang * 1.4) * 4 * u
+                c.create_oval(fx - 1.4 * u, fy - 1.1 * u, fx + 1.4 * u, fy + 1.1 * u, fill='#2a2a2a', outline='')
+            if hov:
+                fs = -int(12 * self.s)
+                for dx, dy, col in ((1, 1, '#000000'), (0, 0, '#ffffff')):
+                    c.create_text(x + dx, y - 26 * u + dy, text='Clic : ramasser', fill=col, font=('Segoe UI', fs, 'bold'))
 
     # ------------------------------------------------------------------ proies spontanées (mouches, souris qui traversent l'écran)
     def spawn_ambient(self):
@@ -8329,6 +8873,16 @@ class CatPet:
         elif act == 'treat':
             self.give_treat()
             self.menu_page, self.menu_open = 'state', True
+        elif act == 'litter':
+            self.clean_litter()
+            self.menu_page, self.menu_open = 'state', True
+        elif act == 'sweep':
+            self.sweep_poops()
+            self.menu_page, self.menu_open = 'state', True
+        elif act == 'walkout':
+            if self.state != 'outing' and not self.start_outing():
+                self.say('Pas maintenant...')
+            self.menu_open = False
         elif act == 'coat':
             self.menu_page = 'coat'
             self.menu_open = True
@@ -8517,6 +9071,8 @@ class CatPet:
     def decide_trait(self):
         """Son caractere (tire a la naissance) oriente ses envies, puis on retombe sur le choix habituel de l'espece."""
         L = self.life
+        if self.potty_decide():                                  # une envie pressante passe avant tout
+            return
         r = random.random()
         has = L.has
         if has('joueur') and r < 0.08:
@@ -8581,6 +9137,14 @@ class CatPet:
         elif st == 'pet':
             L.joy += 0.03 * (2.0 if L.has('calin') else 1.0) * dt
         L.joy = clamp(L.joy, 0.0, 1.0)
+        L.potty = min(1.0, L.potty + L.POTTY * dt)               # regulier : toutes les 6 h
+        mess = len(self.poops) + (1 if (self.POTTY == 'litter' and L.litter >= 2) else 0)
+        if mess:                                                 # crottes qui trainent, litiere sale : moins propre, moins content
+            L.clean = max(0.0, L.clean - 0.00003 * mess * dt)
+            L.joy = max(0.0, L.joy - 0.00003 * mess * dt)
+        if (self.POTTY == 'walk' and L.potty >= 1.0 and st in self.POTTY_CALM and self.now >= self.potty_ok
+                and self.cat.pkey is not None):
+            self.start_accident()                                # personne ne l'a sorti : accident
         bad = self.hunger > 0.92 or L.clean < 0.08 or L.energy < 0.04
         L.health = clamp(L.health + (-0.00012 if bad else (0.0001 if n_low == 0 else 0.0)) * dt, 0.0, 1.0)
         if L.health < 0.3 and not L.sick:
@@ -8605,6 +9169,13 @@ class CatPet:
             L.need_t = random.uniform(60, 110)
             if L.sick:
                 self.say('Je suis malade...')
+            elif self.POTTY == 'walk' and L.potty > 0.85:
+                self.say('Je veux sortir !')
+                self.sound('whine')
+            elif self.POTTY == 'litter' and L.litter >= L.LITTER_MAX:
+                self.say('Ma litiere est sale !')
+            elif len(self.poops) >= 3:
+                self.say('Ca sent...')
             elif self.hunger > (0.55 if L.has('gourmand') else 0.7):
                 self.say('Faim !')
             elif L.energy < 0.25:
@@ -8705,15 +9276,29 @@ class CatPet:
                 ('Humeur : ' + L.mood(), None),
                 ('Age : %s  (%s)' % (L.age_txt(), L.NAMES.get(L.stage(), '')), None),
                 ('Caractere : ' + L.traits_txt(), None),
-                ('G:Satiete:%.3f:0' % (1.0 - self.hunger), None),
+                ('G:Faim:%.3f:1' % self.hunger, None),           # pleine et rouge = il a tres faim
                 ('G:Energie:%.3f:0' % L.energy, None),
                 ('G:Bonheur:%.3f:0' % L.joy, None),
                 ('G:Sante:%.3f:0' % L.health, None),
                 ('G:Salete:%.3f:1' % (1.0 - L.clean), None),
+                ('G:Besoin:%.3f:1' % L.potty, None),
                 ('Donner a manger (gamelle)', 'feed'),
                 ('Friandise', 'treat'),
                 ('Laver', 'bath'),
-                ('Soigner', 'heal')]
+                ('Soigner', 'heal')] + self.potty_rows()
+
+    def potty_rows(self):
+        L, rows = self.life, []
+        if self.POTTY == 'litter':
+            rows.append(('Nettoyer la litiere (%d)' % L.litter if L.litter else 'Litiere propre', 'litter' if L.litter else None))
+        elif self.POTTY == 'walk':
+            rows.append(('Dehors (il fait le tour)...' if self.state == 'outing' else 'Sortir faire ses besoins', 'walkout'))
+        if self.POTTY == 'drops':
+            n = len(self.poops)
+            rows.append(('Laver ses besoins (%d)' % n if n else 'Rien a laver', 'sweep' if n else None))
+        elif self.poops or self.POTTY == 'pellets':
+            rows.append(('Ramasser les crottes (%d)' % len(self.poops) if self.poops else 'Rien a ramasser', 'sweep' if self.poops else None))
+        return rows
 
     def start_bath(self):
         if self.cat.pkey is None or self.cur_plat() is None:
@@ -8825,8 +9410,11 @@ class CatPet:
                 draw_mouse(c, o.x, o.y, u, o.dir, o.t * 12)
             elif o.kind == 'shrimp':
                 draw_shrimp(c, o.x, o.y, u, o.dir, o.t * 9 if abs(o.vx) > 1 else 0.0)
+            elif o.kind == 'crab':
+                draw_crab(c, o.x, o.y, u, o.t * 11 if abs(o.vx) > 1 else 0.0)
             else:
                 draw_yarn(c, o.x, o.y, u, o.rot)
+        self.draw_poops(c)
         if self.buddy is not None:
             self.draw_cat(c, self.buddy.cat, False, key='buddy')
         angry = self.state in self.ANGRY_STATES
@@ -8837,10 +9425,14 @@ class CatPet:
             self.draw_cat(c, ct, angry, clip=self.win_by[self.rim['hw']][1])
         elif self.life.egg_t is not None:
             self.draw_egg(c)
+        elif self.state == 'outing' and self.sub == 'b':
+            pass                                                     # le chien est dehors
         else:
             self.draw_cat(c, ct, angry)
         if in_box:
             draw_box_front(c, self.box_obj.x, self.box_obj.y, u)
+        if self.bk.litter and ct.pkey == ('basket', 0) and self.life.egg_t is None:
+            self.bk.draw_litter_front(c, self.hover_bk or self.bk_drag)    # les pattes dans le sable
         if self.life.egg_t is None and self.life.clean < 0.3:             # tres sale : des mouches tournent autour de lui
             for q_ in range(3):
                 ang_ = self.now * 4 + q_ * 2.1
@@ -8912,15 +9504,15 @@ class CatPet:
 
 
 
-ACTION_ACTS = {'sleep', 'groom', 'stretch', 'zoom', 'climb', 'scratch', 'rim', 'bark', 'beg', 'dig', 'sniff', 'butt',
-               'frenzy', 'mad', 'fchase', 'dance', 'show', 'dangle', 'hide', 'wash', 'color', 'swim', 'ink'}
+ACTION_ACTS = {'sleep', 'groom', 'stretch', 'zoom', 'climb', 'scratch', 'rim', 'bark', 'beg', 'dig', 'sniff', 'butt', 'walkout',
+               'frenzy', 'mad', 'fchase', 'dance', 'show', 'dangle', 'hide', 'wash', 'color', 'swim', 'ink', 'sweep'}
 OUT_ACTS = {'box', 'ball'}
 ANIMAL_ACTS = {'race', 'coat', 'cute', 'buddy', 'ambient', 'species', 'comp', 'dew', 'reset', 'load'}
 SETTING_ACTS = {'size+', 'size-', 'sound', 'vol+', 'vol-', 'pause', 'quit', 'monitor', 'update', 'quality', 'launcher', 'autostart'}
 OUT_ITEMS = {
     'spider': [('Une mouche', 'prey:fly'), ('Un moustique', 'prey:mosquito'), ('Un papillon', 'prey:butterfly')],
     'cat': [('Une mouche', 'prey:fly'), ('Un papillon', 'prey:butterfly'), ('Une souris', 'prey:mouse'), ('Une pelote', 'prey:yarn')],
-    'octopus': [('Une crevette', 'prey:shrimp'), ('Une mouche', 'prey:fly'), ('Un papillon', 'prey:butterfly'), ('Une pelote', 'prey:yarn')],
+    'octopus': [('Un poisson', 'prey:fish'), ('Une meduse', 'prey:jelly'), ('Une crevette', 'prey:shrimp'), ('Un crabe', 'prey:crab')],
 }
 OUT_DEFAULT = [('Une mouche', 'prey:fly'), ('Un papillon', 'prey:butterfly'), ('Une souris', 'prey:mouse')]
 
@@ -8980,7 +9572,8 @@ class DogPet(CatPet):
     ANGRY_STATES = ()
     LOOK_STATES = CatPet.LOOK_STATES + ('beg', 'bark', 'defend', 'fetch')
     FEED_PET = 'wag'                                             # caresse pendant le repas : la queue remue tres vite
-    HAPPY = ('pet', 'greet', 'beg', 'fetch', 'follow', 'zoom', 'tailchase', 'stretch')
+    POTTY = 'walk'                                               # il faut le sortir faire ses besoins
+    HAPPY =('pet', 'greet', 'beg', 'fetch', 'follow', 'zoom', 'tailchase', 'stretch')
 
     def __init__(self, area, scale, getcursor, log=None, coat='golden'):
         super().__init__(area, scale, getcursor, log, coat)
@@ -9309,6 +9902,7 @@ class DogPet(CatPet):
             ('Pelage : ' + DOG_COATS[self.cat.coat]['name'] + '   >', 'coat'),
             ('Style mignon : ' + ('oui' if self.cute else 'non'), 'cute'),
             ('Dormir', 'sleep'),
+            ('Sortir faire ses besoins', 'walkout'),
             ('Aboyer', 'bark'),
             ('Faire le beau', 'beg'),
             ('Creuser', 'dig'),
@@ -9360,6 +9954,7 @@ class GoatPet(DogPet):
     UK = 1.5
     LOOK_STATES = DogPet.LOOK_STATES + ('butt',)
     FEED_PET = 'kick'                                            # elle n'aime pas qu'on la touche quand elle mange : ruade
+    POTTY = 'pellets'                                            # petites crottes la ou elle est : a ramasser
     HAPPY = ()
     WORDS = {'Ouaf !': 'Meee !', 'WOUF !': 'MEEEH !', 'Wouf !': 'Meeh !', 'Ouaf ?': 'Meeh ?'}
 
@@ -9620,6 +10215,7 @@ class FerretPet(DogPet):
     UK = 1.0
     LOOK_STATES = DogPet.LOOK_STATES + ('dance',)
     FEED_PET = 'butt'                                            # comme le chat : les fesses se levent
+    POTTY = 'litter'                                             # le furet va au bac a litiere, comme le chat
     MEAL_TIME = 60.0 * 1.4                                       # son temps va 1.4 fois plus vite : une vraie minute
     DIGEST_SLEEP = 300.0 * 1.4                                   # et cinq vraies minutes de sieste
     HAPPY = ()
@@ -9918,6 +10514,33 @@ def draw_shrimp(c, x, y, u, d=1, ph=0.0):
     c.create_line(hx, hy - 1 * s, hx + d * 9 * s, hy - 8 * s, fill='#a8402a', width=1)
     c.create_line(hx, hy - 1 * s, hx + d * 11 * s, hy - 3 * s, fill='#a8402a', width=1)
     c.create_oval(hx + d * 0.6 * s - 1.1 * s, hy - 2.6 * s, hx + d * 0.6 * s + 1.1 * s, hy - 0.4 * s, fill='#000000', outline='')
+
+
+def draw_crab(c, x, y, u, ph=0.0):
+    """Petit crabe pose au sol en (x, y) ; il marche de cote (ph fait bouger les pattes)."""
+    s = u * 0.85
+    by = y - 6 * s - abs(math.sin(ph)) * 0.8 * s
+    for sd in (-1, 1):                                           # pattes
+        for k in range(3):
+            lift = math.sin(ph + k * 2.1 + (0 if sd > 0 else PI)) * 1.4 * s
+            x0 = x + sd * (3.5 + k * 1.2) * s
+            kx, ky = x + sd * (7.5 + k * 1.6) * s, by - 1.5 * s - max(0.0, lift)
+            c.create_line(x0, by + 1 * s, kx, ky, kx + sd * 1.6 * s, y, fill='#a8321e', width=max(1, int(s * 1.1)))
+    for sd in (-1, 1):                                           # pinces
+        ax, ay = x + sd * 6.5 * s, by - 3.5 * s
+        cx_, cy_ = x + sd * 9.5 * s, by - 8.5 * s
+        c.create_line(x + sd * 4 * s, by - 1 * s, ax, ay, cx_, cy_ + 2 * s, fill='#c8402a', width=max(1, int(s * 1.4)))
+        op = 0.35 + 0.25 * math.sin(ph * 0.7 + sd)
+        c.create_polygon(rot_ell(cx_, cy_, -PI / 2 + sd * 0.3, 0, 0, 3.0 * s, 2.2 * s, 10), fill='#e8553a', outline='#a8321e')
+        c.create_line(cx_, cy_ - 2.6 * s, cx_ + sd * 1.8 * s * (1 + op), cy_ - 4.4 * s, fill='#a8321e', width=max(1, int(s)))
+    c.create_polygon(rot_ell(x, by, 0, 0, 0, 7.2 * s, 4.6 * s, 16), fill='#e8553a', outline='#a8321e')
+    c.create_oval(x - 4.5 * s, by - 3.6 * s, x - 1.5 * s, by - 2.2 * s, fill='#ff8a6a', outline='')
+    for sd in (-1, 1):                                           # yeux sur pedoncules
+        ex, ey = x + sd * 2.2 * s, by - 6.8 * s
+        c.create_line(x + sd * 1.6 * s, by - 3.6 * s, ex, ey, fill='#a8321e', width=max(1, int(s)))
+        c.create_oval(ex - 1.4 * s, ey - 1.4 * s, ex + 1.4 * s, ey + 1.4 * s, fill='#ffffff', outline='#a8321e')
+        c.create_oval(ex - 0.7 * s, ey - 0.7 * s, ex + 0.7 * s, ey + 0.7 * s, fill='#101018', outline='')
+    c.create_line(x - 1.4 * s, by - 0.8 * s, x, by + 0.2 * s, x + 1.4 * s, by - 0.8 * s, fill='#7a2214')
 
 
 class OctoBody(Cat):
@@ -10254,6 +10877,7 @@ class OctopusPet(CatPet):
     ANGRY_STATES = ('defend', 'ink')
     LOOK_STATES = CatPet.LOOK_STATES + ('color', 'belly', 'swat')
     FEED_PET = 'hold'                                            # caresse pendant le repas : il tient le pointeur d'une tentacule
+    POTTY = 'drops'                                              # de petites crottes, au sol ou lachees en nageant
     WORDS = {'Ronron...': 'Bloub bloub...', 'Je suis le roi !': 'Huit bras, zero souci !', 'Facile.': 'Facile, j ai 8 bras.',
              'Hop hop !': 'Ventouses !', 'Oups !': 'Ca glisse !'}
     FUNNY = (('derp', 'Bloup ?'), ('wink', 'Wink !'), ('smug', 'Hmm...'), ('wide', 'Oh !'), ('heart', 'Bloub !'))
@@ -10300,15 +10924,15 @@ class OctopusPet(CatPet):
         return False                                             # secouer la souris : encre, pas course-poursuite
 
     def new_toy(self, held=False, kind=None):
-        kind = kind or random.choices(['fly', 'butterfly', 'shrimp', 'yarn'], [0.25, 0.15, 0.4, 0.2])[0]
+        kind = kind or random.choices(['fish', 'jelly', 'shrimp', 'crab'], [0.3, 0.2, 0.3, 0.2])[0]   # des proies marines
         return super().new_toy(held, kind)
 
     def spawn_ambient(self):
         l, t, r, b = self.area
         u = self.u
         side = random.choice((-1, 1))
-        if random.random() < 0.55:                               # une crevette traverse l'ecran
-            o = Toy('shrimp', l + 12 if side < 0 else r - 12, b, u)
+        if random.random() < 0.55:                               # une crevette ou un crabe traverse l'ecran
+            o = Toy(random.choice(('shrimp', 'crab')), l + 12 if side < 0 else r - 12, b, u)
             o.transit = True
             o.dir = -side
             o.pkey = ('ground', 0)
@@ -10317,7 +10941,7 @@ class OctopusPet(CatPet):
             self.toys.append(o)
         else:
             y = random.uniform(max(t + 100, b - 520 * (u / 1.75)), b - 90)
-            self.flies.append(Fly(l + 6 if side < 0 else r - 6, y, 0.0 if side < 0 else PI, self.s, random.choice(('fly', 'butterfly'))))
+            self.flies.append(Fly(l + 6 if side < 0 else r - 6, y, 0.0 if side < 0 else PI, self.s, random.choice(('fish', 'fish', 'jelly'))))
 
     def plan_jump(self, tx, ty, ct=None, a=None):
         super().plan_jump(tx, ty, ct, a)
@@ -10364,9 +10988,11 @@ class OctopusPet(CatPet):
             return
         if (self.hunger > 0.5 or random.random() < 0.5) and self.prey_list() and self.start_hunt():
             return
+        if random.random() < (0.45 if ct.pkey == ('ground', 0) else 0.25):
+            return self.start_swim()                             # il part nager en pleine eau
         if r < 0.10 and self.start_climb():
             return
-        if r < 0.24 and p:
+        if r < 0.20 and p:
             return self.start_walk(random.uniform(p['x0'] + 30 * u, p['x1'] - 30 * u))
         if r < 0.46:
             return self.start_jump_random()                      # un jet vers une autre fenetre
@@ -10379,6 +11005,89 @@ class OctopusPet(CatPet):
         if r < 0.80:
             return self.start_curious()
         return self.go_idle(random.uniform(2, 5))
+
+    # ------------------------------------------------------------------ nage en pleine eau
+    def swim_target(self):
+        l, t, r, b = self.area
+        u = self.u
+        prey = [f for f in self.flies if f.state == 'fly']
+        if prey and self.hunger > 0.35 and random.random() < 0.7:  # un poisson passe : il le poursuit
+            return random.choice(prey)
+        return (random.uniform(l + 80 * u, r - 80 * u), random.uniform(t + 140 * u, b - 110 * u))
+
+    def start_swim(self, dur=None):
+        ct = self.cat
+        self.swim = dict(goal=self.swim_target(), end=self.now + (dur or random.uniform(12, 28)),
+                         jet=self.now + 0.05, goal_t=self.now + random.uniform(4, 7))
+        if ct.pkey is not None:
+            self.vy = -260 * (self.u / 1.75)                     # il decolle
+        ct.pkey = None
+        self.set_state('swim')
+        return True
+
+    def physics(self, dt):
+        if self.state == 'swim':
+            return self.swim_phys(dt)
+        super().physics(dt)
+
+    def swim_phys(self, dt):
+        ct, u = self.cat, self.u
+        l, t, r, b = self.area
+        k = u / 1.75
+        drag = math.exp(-1.5 * dt)                               # l'eau freine
+        self.vx *= drag
+        self.vy = self.vy * drag + 18 * k * dt                   # il coule tout doucement
+        ct.x += self.vx * dt
+        ct.y += self.vy * dt
+        if ct.x < l + 40 * u or ct.x > r - 40 * u:
+            ct.x = clamp(ct.x, l + 40 * u, r - 40 * u)
+            self.vx = -self.vx * 0.4
+        if ct.y < t + 90 * u:
+            ct.y = t + 90 * u
+            self.vy = abs(self.vy) * 0.3
+        if ct.y > b - 2 * u:
+            ct.y = b - 2 * u
+            self.vy = -abs(self.vy) * 0.3
+
+    def st_swim(self, dt):
+        ct, u, sw = self.cat, self.u, self.swim
+        k = u / 1.75
+        g = sw['goal']
+        if isinstance(g, Fly):                                   # poursuite d'une proie
+            if g.state != 'fly':
+                g = sw['goal'] = self.swim_target()
+            else:
+                hx, hy = ct.T(0.0, -10.0)
+                if math.hypot(g.x - hx, g.y - hy) < 34 * u:
+                    self.vx = self.vy = 0.0
+                    return self.caught(g)
+        gx, gy = (g.x, g.y + 14 * u) if isinstance(g, Fly) else g
+        dx, dy = gx - ct.x, gy - ct.y
+        d = math.hypot(dx, dy)
+        if not isinstance(g, Fly) and (d < 40 * u or self.now > sw['goal_t']):
+            sw['goal'] = self.swim_target()                      # un autre coin de l'eau
+            sw['goal_t'] = self.now + random.uniform(4, 8)
+            if random.random() < 0.3:
+                sw['jet'] = self.now + random.uniform(1.2, 2.5)  # une petite pause : il plane
+        if self.now >= sw['jet'] and d > 30 * u:                 # un coup de jet vers le but
+            hunt = isinstance(g, Fly)
+            sp = (330 if hunt else 230) * k * (0.8 + 0.4 * random.random())
+            self.vx += dx / d * sp
+            self.vy += dy / d * sp - 40 * k
+            sw['jet'] = self.now + random.uniform(0.55, 0.8) * (0.7 if hunt else 1.0)
+            ct.pulse = 1.0
+            ct.dir = 1 if dx >= 0 else -1
+            x, y = ct.T(0.0, 8.0)
+            for q in range(3):
+                self.sparks.append([x + random.uniform(-6, 6) * u, y + random.uniform(0, 8) * u,
+                                    -self.vx * 0.15 + random.uniform(-12, 12), random.uniform(-25, -5), -q * 0.05, 'bubble'])
+            if random.random() < 0.2:
+                self.sound('blub')
+        if self.life.potty >= 0.999 and self.now >= self.potty_ok and self.life.egg_t is None:
+            self.drop_poop_swim()                                # envie pressante en pleine nage
+        if self.now > sw['end'] and not isinstance(g, Fly):      # fini : il se laisse redescendre
+            self.vy = max(self.vy, 0.0)
+            self.set_state('fall')
 
     def octo_tick(self, dt):
         ct, u = self.cat, self.u
@@ -10425,6 +11134,19 @@ class OctopusPet(CatPet):
             else:
                 oy = lerp(wt - 14 * u, wt + 4 * u, depth)
             off = (oy - ct.y) / u
+        elif st == 'swim':                                       # nage : jet juste apres la poussee, sinon il plane
+            floor, off = None, -16.0
+            sp = math.hypot(self.vx, self.vy)
+            if ct.dumbo:
+                pose = 'medusa'
+                rot = clamp(self.vx / 1100.0, -0.35, 0.35)
+                ct.pulse = max(ct.pulse, 0.35 + 0.35 * math.sin(self.now * 7))
+            elif ct.pulse > 0.25 and sp > 60:
+                pose = 'jet'
+                rot = clamp(math.atan2(self.vx, -self.vy), -1.4, 1.4)
+            else:
+                pose = 'plane' if sp < 120 else 'jet'
+                rot = clamp(self.vx / 700.0, -0.5, 0.5)
         elif ct.pkey is None:                                    # en l'air : jet en montant, parachute en descendant
             floor, off = None, -16.0
             if st == 'flip':
@@ -10444,6 +11166,9 @@ class OctopusPet(CatPet):
                 eye = 'happy' if st == 'jump' else None
         elif st == 'sleep':
             pose, off, floor, mood, mouth = 'dort', -11.0, 11.0, 'calme', 'flat'
+        elif st == 'poop_floor':                                 # il pousse... puis il est soulage
+            pose, off, floor = 'dort', -12.0, 12.0
+            eye, mouth = ('happy', 'smile') if self.sub == 'b' else (None, 'o')
         elif st == 'belly':                                      # chatouilles
             pose = 'rit' if self.tickling else 'flotte'
             eye, mouth, mood = 'happy', ('laugh' if self.tickling else 'smile'), 'content'
@@ -10608,8 +11333,8 @@ class OctopusPet(CatPet):
             return rows
         top = []
         if self.menu_ctx == 'basket':
-            top = [('Sortir : une crevette', 'prey:shrimp'), ('Sortir : une mouche', 'prey:fly'),
-                   ('Sortir : un papillon', 'prey:butterfly'), ('Sortir : une pelote', 'prey:yarn')]
+            top = [('Sortir : un poisson', 'prey:fish'), ('Sortir : une meduse', 'prey:jelly'),
+                   ('Sortir : une crevette', 'prey:shrimp'), ('Sortir : un crabe', 'prey:crab')]
         return paged_menu(self.menu_page, self.animal, top + [
             ('Faim : %d%%' % int(self.hunger * 100), None),
             ('Race : ' + ANIMALS[self.animal] + '   >', 'race'),
@@ -10620,6 +11345,7 @@ class OctopusPet(CatPet):
             ('Changer de couleur', 'color'),
             (('Se sauver (pas d encre !)' if self.cat.dumbo else 'Nuage d encre'), 'ink'),
             ('Nager (jet !)' if not self.cat.dumbo else 'Nager en battant des oreilles', 'swim'),
+            ('Laver ses besoins (%d)' % len(self.poops) if self.poops else 'Laver ses besoins (rien)', 'sweep'),
             ('Grimper a une fenetre', 'climb'),
             ('Se cacher derriere la fenetre', 'rim'),
             ('Donner a manger (gamelle)', 'feed'),
@@ -10635,8 +11361,7 @@ class OctopusPet(CatPet):
 
     def menu_action(self, act):
         if act == 'swim':
-            if self.cat.pkey is not None:
-                self.start_jump_random()
+            self.start_swim()
             self.save_config()
         elif act == 'color':
             self.set_state('color')
@@ -11703,6 +12428,7 @@ def main():
                 coat = shared.get('dcoat') if shared.get('dcoat') in DOG_COATS else 'golden'
                 new = DogPet(area, old.s, old.getcur, log=old.log, coat=coat)
             new.snd, new.bk = old.snd, old.bk
+            new.bk.litter = (new.POTTY == 'litter')              # chat, furet : bac a litiere ; les autres : le panier
             new.snap_basket()
             new.set_cute(old.cute)
             if life is not None:
@@ -11723,6 +12449,7 @@ def main():
             sp_name = shared.get('species') if shared.get('species') in SPECIES else 'peacock'
             new = Pet(area, old.s, corner, old.getcur, log=old.log, species=sp_name)
             new.snd, new.bk = old.snd, old.bk
+            new.bk.litter = False
             new.dew_on = bool(shared.get('dew', 5 <= time.localtime().tm_hour < 11))
             new.comp_on = bool(shared.get('comp', False))
             new.set_cute(old.cute)
