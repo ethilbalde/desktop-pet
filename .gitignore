@@ -5,3 +5,6 @@ __pycache__/
 build/
 dist/
 *.spec
+pet_live_*.json
+pet_live_*.tmp
+araignee_config_*.json

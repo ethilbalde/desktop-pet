@@ -201,6 +201,7 @@ class Sound:
         self.last = 0.0
         self.next_ok = {}
         self.dir = None
+        self.mute_until = 0.0             # « Sourdine 1 heure »
 
     def set_volume(self, v):
         self.volume = clamp(round(v * 20) / 20.0, 0.1, 1.0)   # par pas de 5 %
@@ -278,6 +279,8 @@ class Sound:
 
     def play(self, name, force=False):
         if not self.on or winsound is None or name not in self.TABLE:
+            return
+        if self.mute_until > time.time() or quiet_now():
             return
         now = time.perf_counter()
         if not force and (now - self.last < 0.2 or now < self.next_ok.get(name, 0.0)):
@@ -3331,7 +3334,7 @@ class Pet:
     def menu_geom(self):
         m = getattr(self, 'menu_m_lock', None) or clamp(self.s / 1.4, 0.9, 1.5)   # fige pendant qu'on regle la taille
         items = self.menu_items()
-        w, rh = (290 if hasattr(self, 'life') else 250) * m, 26 * m
+        w, rh = (312 if hasattr(self, 'life') else 272) * m, 26 * m
         h = rh * len(items) + 8 * m
         l, t, r, b = self.area
         x = clamp(self.menu_pos[0], l + 4, r - w - 4)
@@ -4083,7 +4086,12 @@ class Pet:
                 continue
             if act and i == hov:
                 c.create_rectangle(x + 3, ry, x + w - 3, ry + rh, fill='#5a4a72', outline='')
-            c.create_text(x + 12 * m, ry + rh / 2, text=label, anchor='w',
+            tx_ = x + 12 * m
+            if act:                                                   # une petite icone devant chaque bouton
+                ic, icol = menu_icon(act)
+                c.create_text(x + 20 * m, ry + rh / 2, text=ic, fill=icol, font=('Segoe UI Symbol', -int(13 * m)))
+                tx_ = x + 34 * m
+            c.create_text(tx_, ry + rh / 2, text=label, anchor='w',
                           fill='#ffffff' if act else '#b9b2c2', font=('Segoe UI', -int(14 * m), 'bold' if act else 'normal'))
 
     def draw(self, c, static=True):
@@ -5872,7 +5880,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.1.7'
+VERSION = '1.1.8'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 
 
@@ -9543,6 +9551,13 @@ def paged_menu(page, animal, rows, pet=None):
         out += [r for r in rows if r[1] in ANIMAL_ACTS]
         if pet is not None and hasattr(pet, 'life'):
             out += [('Nouvel animal (recommencer)...', 'reset'), ('Charger un animal...', 'load')]
+        if MULTI['slot'] == 1 and MULTI['add_cb'] is not None:
+            if MULTI['n'] < MULTI['max'] - 1:
+                out.append(('Ajouter un animal...   (%d/%d)' % (MULTI['n'] + 1, MULTI['max']), 'addpet'))
+            else:
+                out.append(('%d animaux : c est complet !' % MULTI['max'], None))
+        elif MULTI['slot'] > 1 and MULTI['dismiss_cb'] is not None:
+            out.append(('Renvoyer ce compagnon', 'dismiss'))
     else:
         base = [r for r in rows if r[1] in SETTING_ACTS and r[1] not in ('size+', 'size-', 'vol+', 'vol-')]
         if pet is not None:                                     # taille et volume : des curseurs a faire glisser
@@ -9555,11 +9570,17 @@ def paged_menu(page, animal, rows, pet=None):
         n = monitor_count()
         if n > 1:
             extra.append(('Ecran : %d sur %d   (changer >)' % (MON.get('index', 1), n), 'monitor'))
-        extra.append(('Menu au lancement : ' + ('oui' if PREFS.get('launcher', True) else 'non'), 'launcher'))
-        extra.append(('Lancer avec Windows : ' + ('oui' if PREFS.get('autostart', False) else 'non'), 'autostart'))
-        extra.append(('Mise a jour   (v%s)' % VERSION, 'update'))
-        if UPDATER.msg:
-            extra.append((UPDATER.msg, None))
+        extra.append(('Silence la nuit (22h-8h) : ' + ('oui' if PREFS.get('quiet_night', False) else 'non'), 'quiet'))
+        if pet is not None and pet.snd.mute_until > time.time():
+            extra.append(('Sourdine : encore %d min  (annuler)' % max(1, int((pet.snd.mute_until - time.time()) / 60 + 0.99)), 'mute1h'))
+        else:
+            extra.append(('Sourdine 1 heure', 'mute1h'))
+        if MULTI['slot'] == 1:                                  # le compagnon suit les reglages du premier animal
+            extra.append(('Menu au lancement : ' + ('oui' if PREFS.get('launcher', True) else 'non'), 'launcher'))
+            extra.append(('Lancer avec Windows : ' + ('oui' if PREFS.get('autostart', False) else 'non'), 'autostart'))
+            extra.append(('Mise a jour   (v%s)' % VERSION, 'update'))
+            if UPDATER.msg:
+                extra.append((UPDATER.msg, None))
         extra.append(('Un bug ?', 'bug'))                       # ouvre le rapport de bug (ticket GitHub pre-rempli)
         out += [r for r in base if r[1] not in ('pause', 'quit')] + extra + [r for r in base if r[1] in ('pause', 'quit')]
     return out
@@ -12110,6 +12131,221 @@ def run_launcher(cfg):
     return True
 
 
+# ============================================================================ PLUSIEURS ANIMAUX, RYTHME DE LA JOURNEE, SILENCE
+MULTI = {'slot': 1, 'add_cb': None, 'dismiss_cb': None, 'n': 0, 'max': 3}   # slot 1 = l'animal principal ; 2, 3 = compagnons
+HELLO_SND = {'cat': 'meow', 'dog': 'woof', 'goat': 'bleat_s', 'ferret': 'dook_s', 'octopus': 'blub'}
+KIND_NAME = {'spider': 'l araignee', 'cat': 'le chat', 'dog': 'le chien', 'goat': 'la chevre', 'ferret': 'le furet', 'octopus': 'le poulpe'}
+MOMENT_TXT = {'nuit': 'nuit, il a sommeil', 'matin': 'matin, plein d energie', 'jour': 'journee', 'soir': 'soir, il se calme'}
+MENU_ICONS = {
+    'state': ('\u2665', '#ee7a9a'), 'rename': ('\u270e', '#c9b8ff'), 'feed': ('\u25cf', '#f0c24a'), 'treat': ('\u2605', '#f0c24a'),
+    'bath': ('\u2248', '#7ec8f0'), 'heal': ('\u271a', '#ee5a5a'), 'litter': ('\u2727', '#c9a36b'), 'sweep': ('\u2727', '#c9a36b'),
+    'walkout': ('\u279c', '#6bcf7f'), 'sleep': ('\u263e', '#9db4ff'), 'swim': ('\u2248', '#7ec8f0'), 'ink': ('\u25cf', '#8a7aa8'),
+    'dance': ('\u266b', '#ff9de0'), 'show': ('\u2726', '#ff9de0'), 'prey': ('\u2726', '#9fe08a'), 'box': ('\u25a3', '#c9a36b'),
+    'ball': ('\u25cf', '#ff8a7a'), 'race': ('\u25c6', '#c9b8ff'), 'coat': ('\u25d0', '#c9b8ff'), 'reset': ('\u273f', '#ffd27a'),
+    'load': ('\u25a4', '#c9b8ff'), 'addpet': ('\u271a', '#6bcf7f'), 'dismiss': ('\u2190', '#ee9a7a'), 'sound': ('\u266a', '#9db4ff'),
+    'quiet': ('\u263e', '#9db4ff'), 'mute1h': ('\u266a', '#ee9a7a'), 'pause': ('\u2016', '#ffd27a'), 'quit': ('\u2715', '#ee5a5a'),
+    'update': ('\u21bb', '#6bcf7f'), 'bug': ('\u26a0', '#f0c24a'), 'monitor': ('\u25ad', '#c9b8ff'), 'quality': ('\u25d0', '#c9b8ff'),
+    'launcher': ('\u2630', '#c9b8ff'), 'autostart': ('\u25b6', '#c9b8ff'), 'cute': ('\u2665', '#ff9de0'), 'buddy': ('\u2665', '#ff9de0'),
+    'ambient': ('\u2726', '#9fe08a'), 'species': ('\u25c6', '#c9b8ff'), 'comp': ('\u2665', '#ff9de0'), 'dew': ('\u2022', '#7ec8f0'),
+    'color': ('\u25d0', '#ff9de0'), 'hide': ('\u25cc', '#b9b2c2'), 'wash': ('\u2248', '#7ec8f0'),
+}
+
+
+def menu_icon(act):
+    k = str(act).split(':')[0]
+    return MENU_ICONS.get(k, ('\u2022', '#9d84d0'))
+
+
+def day_moment(h=None):
+    h = time.localtime().tm_hour if h is None else h
+    if h >= 22 or h < 6:
+        return 'nuit'
+    if h < 10:
+        return 'matin'
+    if h < 19:
+        return 'jour'
+    return 'soir'
+
+
+def quiet_now():
+    """Reglage « Silence la nuit » : aucun son entre 22 h et 8 h."""
+    if not PREFS.get('quiet_night', False):
+        return False
+    h = time.localtime().tm_hour
+    return h >= 22 or h < 8
+
+
+def _friend_near(self):
+    fr = [f for f in getattr(self, 'friends', ()) or () if not f.get('egg')]
+    if not fr:
+        return None
+    ct = self.cat
+    return min(fr, key=lambda f: abs(f['x'] - ct.x) + abs(f['y'] - ct.y))
+
+
+def _friend_name(f):
+    return f.get('name') or KIND_NAME.get(f.get('kind'), 'toi')
+
+
+def _social_decide(self):
+    """Un autre animal est a l'ecran : il va le voir, lui dit bonjour, le suit, lui court apres, fait la sieste avec lui."""
+    if self.now < getattr(self, 'social_ok', 0.0):
+        return False
+    f = self.friend_near()
+    if f is None:
+        return False
+    ct, u = self.cat, self.u
+    self.social_ok = self.now + random.uniform(7, 15)
+    dx = f['x'] - ct.x
+    d, dy = abs(dx), abs(f['y'] - ct.y)
+    side = 1 if dx > 0 else -1
+    nm = _friend_name(f)
+    p = self.cur_plat()
+    same = p is not None and dy < 45 * u and p['x0'] - 10 * u <= f['x'] <= p['x1'] + 10 * u
+    if f.get('state') == 'sleep' and d < 220 * u and dy < 60 * u and random.random() < 0.6:
+        self.say(random.choice(('Je dors avec toi, %s...' % nm, 'Sieste a deux !', 'Pousse-toi un peu...')))
+        self.sleep_len = 240.0
+        self.go_sleep()
+        return True
+    if d < 140 * u and dy < 60 * u:                              # tout pres : bonjour !
+        ct.dir = side
+        self.say(random.choice(('Salut %s !', 'Coucou %s !', '%s ! On joue ?', 'Te voila %s !')) % nm)
+        self.hearts.append([ct.x + side * 26 * u, ct.y - 60 * u, 0.0])
+        self.sound(HELLO_SND.get(self.animal, 'ding'))
+        self.life.joy = min(1.0, self.life.joy + 0.03)
+        self.go_idle(random.uniform(1.5, 3.0))
+        return True
+    if same and f.get('state') in ('zoom', 'walk', 'swim', 'jump', 'fall') and d < 650 * u and random.random() < 0.6:
+        self.say(random.choice(('Attends-moi !', 'Je t attrape !', 'Chat perche !', 'Course !')))
+        self.start_walk(clamp(f['x'] - side * 40 * u, p['x0'] + 20 * u, p['x1'] - 20 * u), 260)
+        return True
+    if same:
+        self.start_walk(clamp(f['x'] - side * 90 * u, p['x0'] + 20 * u, p['x1'] - 20 * u), random.choice((110, 150)))
+        return True
+    for q in self.plats:                                         # pas au meme endroit : il saute le rejoindre
+        if q['x0'] <= f['x'] <= q['x1'] and abs(q['y'] - f['y']) < 45 * u and q['key'] != ct.pkey:
+            ok, tx = self.reachable(q, clamp(f['x'] - side * 90 * u, q['x0'] + 20 * u, q['x1'] - 20 * u))
+            if ok:
+                self.jump_to = (tx, q['y'])
+                self.set_state('jump')
+                return True
+            break
+    return False
+
+
+def _extra_decide(self):
+    """Avant la decision habituelle : le moment de la journee et les copains."""
+    if self.life.egg_t is not None:
+        return False
+    m = day_moment()
+    if m == 'nuit' and random.random() < 0.30:                  # la nuit : de longues nuits
+        self.sleep_len = 420.0
+        self.start_sleep()
+        return True
+    if m == 'matin' and random.random() < 0.05:                 # le matin : il pete la forme
+        self.start_zoom()
+        return True
+    if m == 'soir' and random.random() < 0.06:
+        self.say(random.choice(('Ouaaah...', 'Je commence a fatiguer...')))
+        self.go_idle(2.5)
+        return True
+    if getattr(self, 'friends', None) and random.random() < 0.30 and self.social_decide():
+        return True
+    return False
+
+
+def _welcome(self):
+    """Tu reviens apres une longue absence (souris immobile plus de 10 min) : il est tout content."""
+    ct, u, L = self.cat, self.u, self.life
+    self.say(random.choice(('Te revoila !', 'Tu m as manque !', 'Enfin te revoila !', 'Coucou toi !')))
+    for k in range(3):
+        self.hearts.append([ct.x + (k - 1) * 22 * u, ct.y - (60 + 10 * k) * u, 0.0])
+    self.sound(HELLO_SND.get(self.animal, 'ding'))
+    L.joy = min(1.0, L.joy + 0.08)
+
+
+CatPet.friend_near = _friend_near
+CatPet.social_decide = _social_decide
+CatPet.extra_decide = _extra_decide
+CatPet.welcome = _welcome
+
+
+def _wrap_decide(cls):
+    orig = cls.__dict__['decide']
+
+    def decide(self):
+        if getattr(self, '_in_decide', False):                   # une sous-classe qui rappelle la decision du parent
+            return orig(self)
+        self._in_decide = True
+        try:
+            if self.extra_decide():
+                return None
+            return orig(self)
+        finally:
+            self._in_decide = False
+    cls.decide = decide
+
+
+def _wrap_update(cls):
+    orig = cls.__dict__['update']
+
+    def update(self, dt):
+        prev = self.still_t
+        r = orig(self, dt)
+        if (prev > 600 and self.still_t == 0.0 and self.life.egg_t is None and self.now >= getattr(self, 'welcome_ok', 0.0)
+                and self.state not in ('held',)):
+            self.welcome_ok = self.now + 120
+            self.welcome()
+        return r
+    cls.update = update
+
+
+def _wrap_rows(cls):
+    orig = cls.__dict__['state_rows']
+
+    def state_rows(self):
+        rows = list(orig(self))
+        extra = [('Moment : ' + MOMENT_TXT[day_moment()], None)]
+        fr = [f for f in getattr(self, 'friends', ()) or ()]
+        if fr:
+            extra.append(('Copains : ' + ', '.join(_friend_name(f) for f in fr), None))
+        return rows[:2] + extra + rows[2:]
+    cls.state_rows = state_rows
+
+
+COMMON_ACTS = ('addpet', 'dismiss', 'quiet', 'mute1h')
+
+
+def _wrap_action(cls):
+    orig = cls.__dict__['menu_action']
+
+    def menu_action(self, act):
+        if act not in COMMON_ACTS:
+            return orig(self, act)
+        if act == 'addpet' and MULTI['add_cb'] is not None:
+            MULTI['add_cb']()
+        elif act == 'dismiss' and MULTI['dismiss_cb'] is not None:
+            MULTI['dismiss_cb']()
+        elif act == 'quiet':
+            PREFS['quiet_night'] = not PREFS.get('quiet_night', False)
+            if hasattr(self, 'cfg_save'):
+                self.cfg_save({'quiet_night': PREFS['quiet_night']})
+        elif act == 'mute1h':
+            self.snd.mute_until = 0.0 if self.snd.mute_until > time.time() else time.time() + 3600
+        return None
+    cls.menu_action = menu_action
+
+
+for _c in (CatPet, DogPet, GoatPet, FerretPet, OctopusPet):
+    if 'decide' in _c.__dict__:
+        _wrap_decide(_c)
+_wrap_update(CatPet)
+_wrap_rows(CatPet)
+for _c in (Pet, CatPet, DogPet, GoatPet, FerretPet, OctopusPet):
+    if 'menu_action' in _c.__dict__:
+        _wrap_action(_c)
+
+
 def main():
     argv = sys.argv[1:]
 
@@ -12117,6 +12353,12 @@ def main():
         return argv[argv.index(name) + 1] if name in argv else default
 
     corner = opt('--corner', 'tr')
+    try:
+        slot = int(opt('--slot', 1))
+    except Exception:
+        slot = 1
+    slot = int(clamp(slot, 1, 9))
+    MULTI['slot'] = slot
     if getattr(sys, 'frozen', False):                         # version .exe : reglages et journal dans %APPDATA%
         base_ = os.environ.get('APPDATA') or os.path.dirname(sys.executable)
         app_dir = os.path.join(base_, 'DesktopPet')
@@ -12136,7 +12378,7 @@ def main():
             sys.stderr = open(os.devnull, 'w')
     else:
         app_dir = os.path.dirname(os.path.abspath(__file__))
-    cfg_path = os.path.join(app_dir, 'araignee_config.json')
+    cfg_path = os.path.join(app_dir, 'araignee_config.json' if slot == 1 else 'araignee_config_%d.json' % slot)
     cfg = {}
     if '--selftest' not in argv:
         import json
@@ -12169,7 +12411,7 @@ def main():
         try:
             k32_ = ctypes.windll.kernel32
             k32_.CreateMutexW.restype = ctypes.c_void_p
-            _mutex = k32_.CreateMutexW(None, False, 'Local\\AraigneeBureauPet')
+            _mutex = k32_.CreateMutexW(None, False, 'Local\\AraigneeBureauPet' + ('' if slot == 1 else '_%d' % slot))
             if k32_.GetLastError() == 183:                         # ERROR_ALREADY_EXISTS : déjà lancée
                 return
         except Exception:
@@ -12195,8 +12437,9 @@ def main():
         sw, sh = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
         wk = None
     PREFS['launcher'] = bool(cfg.get('show_launcher', True))
+    PREFS['quiet_night'] = bool(cfg.get('quiet_night', False))
     launch_changed = False
-    if (not selftest and PREFS['launcher'] and '--direct' not in argv and '--animal' not in argv
+    if (not selftest and slot == 1 and PREFS['launcher'] and '--direct' not in argv and '--animal' not in argv
             and not any(a in argv for a in ('--regtest', '--dancetest', '--flytest', '--switchtest'))):
         launch_changed = run_launcher(cfg)
     root = tk.Tk()
@@ -12350,7 +12593,7 @@ def main():
         os.replace(tmp, cfg_path)                                # écriture atomique
 
     # lancement avec Windows : active d'office a la premiere installation (exe), puis selon le reglage
-    if not selftest and not any(a in argv for a in ('--regtest', '--dancetest', '--flytest', '--switchtest')):
+    if slot == 1 and not selftest and not any(a in argv for a in ('--regtest', '--dancetest', '--flytest', '--switchtest')):
         want = cfg.get('autostart')
         if want is None:
             want = bool(getattr(sys, 'frozen', False))             # l'exe s'installe au demarrage ; les sources non
@@ -12561,6 +12804,152 @@ def main():
                 lst[:] = lst2
         single('saves', lambda: load_menu(root, lst, load, delete))
 
+    # ---- plusieurs animaux : chaque compagnon est un programme a part (slot 2, 3), avec sa propre sauvegarde ;
+    #      chacun ecrit sa position dans pet_live_<slot>.json et lit celle des autres pour aller les voir
+    live_path = os.path.join(here, 'pet_live_%d.json' % slot)
+    live_t = [0.0]
+    main_gone = [None]
+    testing = selftest or any(a in argv for a in ('--regtest', '--dancetest', '--flytest', '--switchtest'))
+
+    def comp_cfg_path(n):
+        return os.path.join(app_dir, 'araignee_config_%d.json' % n)
+
+    def companions():
+        lst = shared.get('companions')
+        return [n for n in lst if isinstance(n, int) and 2 <= n <= MULTI['max']] if isinstance(lst, list) else []
+
+    def spawn(n):
+        import subprocess
+        cmd = relaunch_cmd(skip=('--monitor', '--animal', '--autre-ecran', '--slot', '--scale', '--corner')) + ['--slot', str(n), '--direct']
+        try:
+            subprocess.Popen(cmd, close_fds=True, creationflags=0x00000008 | 0x00000200)
+        except Exception:
+            pass
+
+    def add_companion():
+        used = companions()
+        free = [n for n in range(2, MULTI['max'] + 1) if n not in used]
+        if not free:
+            return
+        p = pet
+        coats = {k: shared.get(coat_table(k)[1]) for k in ANIMALS}
+
+        def done(res):
+            if res is None:
+                return
+            import json
+            n = free[0]
+            d = {'animal': res['kind'], coat_table(res['kind'])[1]: valid_coat(res['kind'], res['coat']),
+                 'show_launcher': False, 'autostart': False, 'monitor': mon_i, 'quiet_night': PREFS.get('quiet_night', False),
+                 'sound': bool(shared.get('sound', True)), 'volume': p.snd.volume, 'ambient': bool(shared.get('ambient', True))}
+            try:
+                with open(comp_cfg_path(n), 'w', encoding='utf-8') as f:
+                    json.dump(d, f)
+            except Exception:
+                return
+            save_cfg({'companions': used + [n]})
+            MULTI['n'] = len(used) + 1
+            spawn(n)
+            if hasattr(p, 'say'):
+                p.say('Un copain arrive !')
+        single('chooser', lambda: Chooser(root, 'new', 'cat', coats, done,
+                                          summary='Il vivra a cote de ton animal actuel, avec sa propre vie et sa propre sauvegarde. '
+                                                  'Il revient a chaque lancement.'))
+
+    def dismiss_companion():
+        save_cfg({'dismissed': True})
+        live_write(quit_=True, dismissed=True)
+        root.destroy()
+
+    def pet_pos(p):
+        if hasattr(p, 'cat'):
+            return p.cat.x, p.cat.y
+        sp_ = getattr(p, 'sp', None)
+        return (sp_.x, sp_.y) if sp_ is not None else (0.0, 0.0)
+
+    def live_write(quit_=False, dismissed=False):
+        import json
+        p = pet
+        x, y = pet_pos(p)
+        lf = getattr(p, 'life', None)
+        d = {'slot': slot, 't': time.time(), 'x': x + MON['ox'], 'y': y + MON['oy'], 'kind': getattr(p, 'animal', 'spider'),
+             'name': (lf.name if lf is not None else '') or '', 'state': str(getattr(p, 'state', '')),
+             'egg': bool(lf is not None and lf.egg_t is not None), 'quit': quit_, 'dismissed': dismissed}
+        try:
+            tmp = live_path + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(d, f)
+            os.replace(tmp, live_path)
+        except Exception:
+            pass
+
+    def live_read():
+        import json, glob
+        out, gone, main_ok = [], [], None
+        now_ = time.time()
+        l_, t_, r_, b_ = area
+        for pth in glob.glob(os.path.join(here, 'pet_live_*.json')):
+            if os.path.normcase(pth) == os.path.normcase(live_path):
+                continue
+            try:
+                with open(pth, encoding='utf-8') as f:
+                    d = json.load(f)
+                fresh = now_ - float(d.get('t', 0)) < 4.0
+                if d.get('dismissed'):
+                    gone.append(d.get('slot'))
+                if d.get('slot') == 1:
+                    main_ok = fresh and not d.get('quit')
+                if not fresh or d.get('quit'):
+                    continue
+                x, y = float(d['x']) - MON['ox'], float(d['y']) - MON['oy']
+            except Exception:
+                continue
+            if l_ - 60 <= x <= r_ + 60 and t_ - 60 <= y <= b_ + 60:   # sur le meme ecran
+                out.append({'x': x, 'y': y, 'kind': d.get('kind'), 'name': d.get('name') or '', 'state': d.get('state'),
+                            'egg': bool(d.get('egg')), 'slot': d.get('slot')})
+        return out, gone, main_ok
+
+    def live_tick(t0):
+        if testing or t0 - live_t[0] < 0.25:
+            return
+        live_t[0] = t0
+        live_write()
+        fr, gone, main_ok = live_read()
+        pet.friends = fr
+        if slot == 1 and gone:
+            keep = [n for n in companions() if n not in gone]
+            if keep != companions():
+                save_cfg({'companions': keep})
+                MULTI['n'] = len(keep)
+        if slot > 1:                                             # l'animal principal est parti : le compagnon aussi
+            if main_ok:
+                main_gone[0] = None
+            elif main_gone[0] is None:
+                main_gone[0] = t0
+            elif t0 - main_gone[0] > 8.0:
+                root.destroy()
+
+    if slot == 1:
+        MULTI['add_cb'] = add_companion
+    else:
+        MULTI['dismiss_cb'] = dismiss_companion
+    if slot == 1 and not testing:                                # on rappelle les compagnons
+        import json as _json
+        keep = []
+        for n in companions():
+            try:
+                with open(comp_cfg_path(n), encoding='utf-8') as f:
+                    if _json.load(f).get('dismissed'):
+                        continue
+            except Exception:
+                continue
+            keep.append(n)
+        if keep != companions():
+            save_cfg({'companions': keep})
+        MULTI['n'] = len(keep)
+        for i_, n in enumerate(keep):
+            root.after(1500 + 800 * i_, lambda n=n: spawn(n))
+
     wire(pet)
     if launch_changed:
         save_cfg({})
@@ -12620,6 +13009,7 @@ def main():
         nonlocal last
         t0 = time.perf_counter()
         try:
+            live_tick(t0)
             if not selftest and t0 - fs_t[0] > 0.5:               # se cache devant un jeu / une vidéo plein écran
                 fs_t[0] = t0
                 fs = other_fullscreen(sw, sh)
@@ -12649,6 +13039,8 @@ def main():
                     shutil.copy2(cfg_path, cfg_path + '.bak')                # filet de securite : age, etat, caractere...
                 except Exception:
                     pass
+                live_write(quit_=True)                                     # les compagnons se ferment (l'exe doit etre libre)
+                time.sleep(1.2)
                 apply_update(new_exe, UPDATER.exe_path, [x for x in relaunch_cmd()[1:]] + ['--direct'])
                 root.destroy()
                 return
@@ -12689,6 +13081,8 @@ def main():
     root.after(10, tick)
     root.after(150, hotkey_poll)
     root.mainloop()
+    if not testing and not (slot > 1 and shared.get('dismissed')):
+        live_write(quit_=True)                                   # les compagnons savent qu'il est parti
     if hasattr(pet, 'life_save'):
         try:
             pet.life_save()                                      # on garde les dernieres secondes de vie
