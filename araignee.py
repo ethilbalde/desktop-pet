@@ -5936,7 +5936,7 @@ class Updater:
                 self.msg = 'v%s disponible (version sources : rien remplace)' % tag.lstrip('vV')
                 return
             assets = data.get('assets', [])
-            setup = next((a for a in assets if str(a.get('name', '')).lower() == 'desktoppet-setup.exe'), None)
+            setup = next((a for a in assets if str(a.get('name', '')).lower() in ('desktoppet_setup.exe', 'desktoppet-setup.exe')), None)
             if self.installed:                                   # version installee : on passe par l'installateur
                 asset = setup
             else:                                                # version portable : l'exe seul

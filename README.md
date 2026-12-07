@@ -91,7 +91,7 @@ Chacun a plusieurs pelages, des grimaces (yeux qui louchent, cœurs dans les yeu
 
 ## Installation (30 secondes, dont 25 à hésiter)
 
-1. Va dans l'onglet **Releases** de ce dépôt et prends **`DesktopPet-Setup.exe`** dans la dernière version.
+1. Va dans l'onglet **Releases** de ce dépôt et prends **`DesktopPet_Setup.exe`** dans la dernière version.
 2. Double-clique dessus et suis l'installateur : **pas besoin d'être administrateur**, aucun Python, aucune dépendance. Tu choisis s'il crée un raccourci sur le Bureau et s'il se lance avec Windows (non, par défaut).
    - Windows peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**. L'installateur n'est pas encore signé, l'animal non plus.
    - Tu préfères sans installation ? Prends **`DesktopPet.exe`** (version portable, un seul fichier) et double-clique dessus.
@@ -157,7 +157,7 @@ pip install pyinstaller pillow
 python construire.py
 ```
 
-Tout sort dans `dist` : `DesktopPet-Setup.exe` (installateur), `DesktopPet.exe` (portable) et `SHA256.txt` (les empreintes). Aucun animal n'a été maltraité pendant la compilation.
+Tout sort dans `dist` : `DesktopPet_Setup.exe` (installateur), `DesktopPet.exe` (portable) et `SHA256.txt` (les empreintes). Aucun animal n'a été maltraité pendant la compilation.
 
 ## Licence
 

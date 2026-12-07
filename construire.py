@@ -1,7 +1,7 @@
 """Construit Desktop Pet :
   dist/DesktopPet.exe          version portable (un seul fichier)
   dist/DesktopPet/             version dossier (pour l'installateur)
-  dist/DesktopPet-Setup.exe    l'installateur (Inno Setup 6)
+  dist/DesktopPet_Setup.exe    l'installateur (Inno Setup 6)
   dist/SHA256.txt              les empreintes a coller dans les notes de version
 Prerequis : Python + "pip install pyinstaller pillow", et Inno Setup 6 (gratuit).
 Lancer : python construire.py   (ou double-clic sur construire_exe.bat)"""
@@ -83,7 +83,7 @@ def main():
         print('Inno Setup ...')
         subprocess.run([iscc, '/Q', '/DAppVer=' + ver, os.path.join(HERE, 'installer', 'DesktopPet.iss')], check=True)
     lines = []
-    for name in ('DesktopPet-Setup.exe', 'DesktopPet.exe'):
+    for name in ('DesktopPet.exe', 'DesktopPet_Setup.exe'):
         p = os.path.join(DIST, name)
         if os.path.exists(p):
             lines.append('%s  %s' % (sha256(p), name))
