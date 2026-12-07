@@ -114,7 +114,7 @@ Chacun a plusieurs pelages, des grimaces (yeux qui louchent, cœurs dans les yeu
 
 Tout est aussi dans le programme : *Réglages* > *Confidentialité*.
 
-- **Sur ton ordinateur** : il dessine l'animal dans des fenêtres transparentes que les clics traversent, regarde la position et la taille des fenêtres ouvertes (pour marcher dessus, jamais leur contenu), suit ta souris, et ne réagit qu'à deux raccourcis déclarés à Windows (`Ctrl+Alt+H`, `Ctrl+Alt+Q`). L'araignée caméléon lit la couleur de l'écran juste sous elle.
+- **Sur ton ordinateur** : il dessine l'animal dans des fenêtres transparentes que les clics traversent, regarde la position et la taille des fenêtres ouvertes (pour marcher dessus, jamais leur contenu), suit ta souris, et ne réagit qu'à deux raccourcis déclarés à Windows (`Ctrl+Alt+H`, `Ctrl+Alt+Q`).
 - **Ce qu'il enregistre** : tes réglages et la vie de tes animaux, dans `%APPDATA%\DesktopPet`. Rien d'autre.
 - **Ce qu'il envoie sur internet, seulement quand tu cliques** : *Mise à jour* (GitHub) et *Un bug ? > Envoyer* (ton rapport, que tu vois avant l'envoi, sans ton nom d'utilisateur).
 - **Aucune publicité, aucun pisteur, aucune statistique.** Pas de droits administrateur, et rien au démarrage de Windows sans ton accord.

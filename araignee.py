@@ -466,25 +466,21 @@ SPECIES = {
     'wolf': dict(name='Lycose', L=(12, 16), size=1.1, speed=1.5),
     'pholcus': dict(name='Pholque', L=(22, 30), size=0.85, speed=0.8,
                     rest_f=[32, 15, -12, -32], rest_d=[28, 38, 38, 31]),
-    'crab': dict(name='Araignee-crabe', L=(13, 17), size=1.0, speed=0.8,
-                 rest_f=[22, 10, -8, -20], rest_d=[22, 27, 27, 24], off=PI / 2),
 }
-POUNCE = {'default': (0.6, 320, 60, 60), 'wolf': (0.15, 480, 40, 75), 'crab': (0.1, 300, 25, 70),
+POUNCE = {'default': (0.6, 320, 60, 60), 'wolf': (0.15, 480, 40, 75),
           'tarantula': (0.3, 250, 14, 70)}
-SPECIES_ORDER = ['peacock', 'regius', 'widow', 'tarantula', 'wolf', 'pholcus', 'crab']
+SPECIES_ORDER = ['peacock', 'regius', 'widow', 'tarantula', 'wolf', 'pholcus']
 # (contour, couleur, bague, bout, épaisseur)
 LEGSTYLE = {
     'widow': ('#050505', '#1c1c20', None, None, 0.85),
     'tarantula': ('#2a1c14', '#5a4332', '#e0652a', None, 1.9),
     'wolf': ('#3a2d22', '#9a8461', '#5a4632', '#3a2d22', 1.0),
     'pholcus': ('#7b6e58', '#d8ccb0', None, None, 0.55),
-    'crab': ('#8a8050', None, None, None, 1.0),
 }
 IRIS = {'regius': '#3d7a5e', 'peacock': '#8a5a2a', 'widow': '#a21a1a', 'tarantula': '#7a4a22',
-        'wolf': '#c8a02e', 'pholcus': '#5a86a8', 'crab': '#8a9a3a'}
+        'wolf': '#c8a02e', 'pholcus': '#5a86a8'}
 FACE = {'peacock': ('#d29a58', '#1a1015'), 'regius': ('#e6e6ea', '#1a1015'), 'widow': ('#14141a', '#f2f2f2'),
-        'tarantula': ('#5a4332', '#f2e6d2'), 'wolf': ('#9a8461', '#1a1015'), 'pholcus': ('#d8ccb0', '#1a1015'),
-        'crab': (None, '#1a1015')}
+        'tarantula': ('#5a4332', '#f2e6d2'), 'wolf': ('#9a8461', '#1a1015'), 'pholcus': ('#d8ccb0', '#1a1015')}
 
 
 CUTE_PAL = {
@@ -494,7 +490,6 @@ CUTE_PAL = {
     'tarantula': ('#b88a5c', '#5a3c22', '#ff9a4a'),
     'wolf': ('#c9a97a', '#6a5036', '#fff0c8'),
     'pholcus': ('#f4e8c8', '#b09a6a', '#8ccaff'),
-    'crab': (None, None, '#ff8aa8'),
 }
 
 
@@ -526,7 +521,6 @@ class Spider:
         self.z = 0.0
         self.elev = 0.0
         self.vx = self.vy = 0.0
-        self.camo = [235.0, 225.0, 160.0]
         self.threat = 0.0
         self.hidden = False
         self.carry = 0
@@ -552,9 +546,6 @@ class Spider:
         self.body_off = spec.get('off', 0.0)
         self.dance = self.wave = self.happy = self.threat = 0.0
         self.snap_feet()
-
-    def camo_hex(self, mul=1.0):
-        return '#%02x%02x%02x' % tuple(int(clamp(v * mul, 0, 255)) for v in self.camo)
 
     def loc(self, f, d, k=1.0):
         ea = self.ang + self.body_off
@@ -667,9 +658,7 @@ class Spider:
         """Yeux fermés en arc (^ ^) et joues roses : elle adore les caresses."""
         s = self.s
         face, line = FACE.get(self.species, ('#e6e6ea', '#1a1015'))
-        if face is None:
-            face = self.camo_hex()
-        ex, ey = (9.2, 2.6) if self.species in ('widow', 'crab', 'tarantula') else (10.7, 3.5)
+        ex, ey = (9.2, 2.6) if self.species in ('widow', 'tarantula') else (10.7, 3.5)
         if self.cute:
             face = self._pal()[0]
             ex, ey = 7.4, 4.7
@@ -801,10 +790,7 @@ class Spider:
                               capstyle=tk.ROUND)
 
     def _pal(self):
-        base, edge, acc = CUTE_PAL[self.species]
-        if base is None:                                     # araignée-crabe : camouflage
-            base, edge = self.camo_hex(), self.camo_hex(0.6)
-        return base, edge, acc
+        return CUTE_PAL[self.species]
 
     def _peacock_fan(self, c, k, zoff):
         s = self.s
@@ -854,15 +840,10 @@ class Spider:
             c.create_polygon(self._ell(-12.5 * s, 0, 3.6 * s, 5 * s, k, zoff), fill=acc, outline='')
         elif sp_ == 'wolf':
             c.create_polygon(self._ell(-9 * s, 0, 5.8 * s, 1.7 * s, k, zoff), fill=edge, outline='')
-        elif sp_ == 'pholcus':
+        else:                                                # pholque
             for f, dd in ((-6, 2.5), (-9, -2.8), (-11.5, 1.2)):
                 x, y = self.loc(f * s, dd * s, k)
                 c.create_oval(x - 1.3 * s, y + zoff - 1.3 * s, x + 1.3 * s, y + zoff + 1.3 * s, fill=acc, outline='')
-        else:                                                # crabe : rayures corail sur les côtés
-            for sd in (-1, 1):
-                x1, y1 = self.loc(-13 * s, sd * 6.2 * s, k)
-                x2, y2 = self.loc(-5 * s, sd * 7.2 * s, k)
-                c.create_line(x1, y1 + zoff, x2, y2 + zoff, fill=acc, width=max(2, int(2.2 * s)), capstyle=tk.ROUND)
         c.create_polygon(self._ell(-11.5 * s, -3 * s, 3.2 * s, 2.2 * s, k, zoff), fill=light, outline='')
         # grosse tête ronde
         c.create_polygon(self._ell(4.5 * s, 0, 10 * s, 9.6 * s, k, zoff, 26), fill=base, outline=edge, width=2)
@@ -887,16 +868,10 @@ class Spider:
             for sd in (-1, 1):
                 x, y = self.loc(-1.5 * s, sd * 8 * s, k)
                 c.create_oval(x - 2.4 * s, y + zoff - 2.4 * s, x + 2.4 * s, y + zoff + 2.4 * s, fill=base, outline=edge, width=2)
-        elif sp_ == 'pholcus':                               # lunettes rondes
+        else:                                                # pholque : lunettes rondes
             for sd in (-1, 1):
                 x, y = self.loc(7.4 * s, sd * 4.7 * s, k)
                 c.create_oval(x - 6.4 * s, y + zoff - 6.4 * s, x + 6.4 * s, y + zoff + 6.4 * s, outline=acc, width=max(2, int(2 * s)))
-        else:                                                # crabe : petite fleur
-            x, y = self.loc(-1.5 * s, 6.5 * s, k)
-            for a in range(5):
-                px, py = x + math.cos(a * 1.2566) * 2.2 * s, y + zoff + math.sin(a * 1.2566) * 2.2 * s
-                c.create_oval(px - 1.5 * s, py - 1.5 * s, px + 1.5 * s, py + 1.5 * s, fill=acc, outline='')
-            c.create_oval(x - 1.1 * s, y + zoff - 1.1 * s, x + 1.1 * s, y + zoff + 1.1 * s, fill='#ffe066', outline='')
         # immenses yeux brillants
         er = 4.9 * s
         for dd in (-1, 1):
@@ -1004,25 +979,6 @@ class Spider:
         for dd in (-1, 1):
             self._eye(c, 5.2, dd * 2.2, 2.7, k, zoff, angry, '#5a4a30')
 
-    def _body_crab(self, c, k, zoff, angry):
-        """Araignée-crabe : corps large et plat qui prend la couleur du fond (camouflage)."""
-        s = self.s
-        col, dark, light = self.camo_hex(), self.camo_hex(0.65), self.camo_hex(1.12)
-        c.create_polygon(self._ell(-9 * s, 0, 8 * s, 10.5 * s, k, zoff, 16), fill=col, outline=dark)
-        for sd in (-1, 1):
-            x1, y1 = self.loc(-14 * s, sd * 8 * s, k)
-            x2, y2 = self.loc(-4 * s, sd * 9.8 * s, k)
-            c.create_line(x1, y1 + zoff, x2, y2 + zoff, fill='#d9695a', width=max(2, int(2 * s)))
-        c.create_polygon(self._ell(-8 * s, -2 * s, 4 * s, 4 * s, k, zoff), fill=light, outline='')
-        c.create_polygon(self._ell(3 * s, 0, 7.4 * s, 9.6 * s, k, zoff), fill=col, outline=dark)
-        c.create_polygon(self._ell(2 * s, -1 * s, 3.6 * s, 4.4 * s, k, zoff), fill=light, outline='')
-        for dd in (-1, 1):
-            self._eye(c, 8.6, dd * 2.2, 2.5, k, zoff, angry, dark)
-            x, y = self.loc(6.5 * s, dd * 6.4 * s, k)
-            y += zoff
-            r = 1.5 * s
-            c.create_oval(x - r, y - r, x + r, y + r, fill='#0a0a10', outline='')
-
     def draw(self, c, angry=False, alert=None):
         s = self.s
         k = 1 + (self.z + self.elev * 0.7) / (170 * s) + self.pulse
@@ -1097,8 +1053,6 @@ class Spider:
                 continue
             if self.species in LEGSTYLE:
                 ol, mc, bc, tc, wm = LEGSTYLE[self.species]
-                if self.species == 'crab':
-                    mc, ol = self.camo_hex(1.05), self.camo_hex(0.6)
                 lw_ = max(2, int(w * wm))
                 c.create_line(hx, hy, kx, ky, fx, fy, fill=ol, width=lw_ + 2, capstyle=tk.ROUND, joinstyle=tk.ROUND)
                 c.create_line(hx, hy, kx, ky, fx, fy, fill=mc, width=lw_, capstyle=tk.ROUND, joinstyle=tk.ROUND)
@@ -2372,12 +2326,8 @@ class Pet:
         self.hang_pt = (0.0, 0.0)
         self.hang_end = 0.0
         self.burrow_end = 0.0
-        self.amb_end = 0.0
         self.carry = 8
         self.unloaded = False
-        self.camo_t = 0.0
-        self.camo_target = (235.0, 225.0, 160.0)
-        self.sample_cb = None
         self.whirl_c = (0.0, 0.0)
         self.sparks = []
         self.wash_ok = 15.0
@@ -2401,7 +2351,7 @@ class Pet:
             self.sp.splay = False
         if name != 'wash':
             self.sp.wash = 0.0
-        if name not in ('threat', 'ambush', 'hang'):
+        if name not in ('threat', 'hang'):
             self.sp.threat = 0.0
         if name != 'burrow':
             self.sp.hidden = False
@@ -2463,16 +2413,6 @@ class Pet:
         sp.carry = self.carry if spn == 'wolf' else 0
         if sp.cute and not sp.hidden and math.hypot(sp.vx, sp.vy) > 60 * s and random.random() < dt * 5:
             self.sparks.append([sp.x - sp.vx * 0.03, sp.y - sp.vy * 0.03, random.uniform(-6, 6) * s, -14 * s, 0.0, 'star'])
-        if spn == 'crab':                                    # camouflage : prend la couleur du fond
-            self.camo_t += dt
-            if self.camo_t > 0.5 and self.sample_cb:
-                self.camo_t = 0.0
-                l_, t_, r_, b_ = self.area
-                col_ = self.sample_cb(clamp(sp.x + 90 * sp.s, l_, r_ - 2), clamp(sp.y, t_, b_ - 2))
-                if col_:
-                    self.camo_target = col_
-            for q_ in range(3):
-                sp.camo[q_] += (self.camo_target[q_] - sp.camo[q_]) * min(1.0, dt * 1.2)
         vx_, vy_ = self.cur[0] - self.pcur[0], self.cur[1] - self.pcur[1]
         vl_ = math.hypot(vx_, vy_)
         if vl_ > 10 and math.hypot(self.pvx, self.pvy) > 10 and (vx_ * self.pvx + vy_ * self.pvy) < 0:
@@ -2611,14 +2551,14 @@ class Pet:
             f.update(dt, self)
         self.flies = [f for f in self.flies if f.state != 'gone']
         if self.state in ('idle', 'walk', 'weave', 'tour', 'flee', 'leap', 'perch', 'perch_go', 'wash_go', 'hang',
-                          'hang_go', 'ambush', 'unload', 'burrow_go'):
+                          'hang_go', 'unload', 'burrow_go'):
             for f in self.flies:
                 if f.state == 'stuck' and f.stuck_t > (0.4 if sp.species == 'widow' else 1.0):
                     self.target_fly = f
                     self.set_state('hunt')
                     break
         pg_, pr_, _pz, _pc = POUNCE.get(spn, POUNCE['default'])
-        if self.hunger > pg_ and self.state in ('idle', 'walk', 'ambush') and self.now >= self.pounce_ok:
+        if self.hunger > pg_ and self.state in ('idle', 'walk') and self.now >= self.pounce_ok:
             for f in self.flies:
                 if f.state == 'fly' and math.hypot(f.x - sp.x, f.y - sp.y) < pr_ * s:
                     self.start_pounce(f)
@@ -2694,8 +2634,6 @@ class Pet:
             self.start_burrow()
         elif spn == 'wolf' and self.carry >= 6 and not self.babies and r < 0.12:
             self.start_unload()
-        elif spn == 'crab' and r < 0.4:
-            self.start_ambush()
         else:
             return False
         return True
@@ -2706,7 +2644,7 @@ class Pet:
         spn = self.sp.species
         if spn not in ('peacock', 'regius') and self.decide_species():
             return
-        noweb = spn in ('tarantula', 'wolf', 'crab')
+        noweb = spn in ('tarantula', 'wolf')
         if self.still_t > 60 and random.random() < 0.5:
             return self.start_sleep()
         if (self.web.built_ratio() > 0.99 and self.hunger < 0.45 and self.sac is None and not self.babies
@@ -2933,7 +2871,7 @@ class Pet:
                 self.target_fly = f
                 self.set_state('hunt')
                 return
-        self.pounce_ok = self.now + (3 if sp.species in ('wolf', 'crab') else 6)      # ratée
+        self.pounce_ok = self.now + (3 if sp.species == 'wolf' else 6)      # ratée
         self.go_idle(1.2, True)
 
     # --- toilette : elle va se laver dans une goutte de rosée de la toile
@@ -3100,20 +3038,6 @@ class Pet:
         if t > 2.0:
             self.unloaded = False
             self.go_idle(2.0, True)
-
-    # --- araignée-crabe : immobile, pattes avant ouvertes, en embuscade
-    def start_ambush(self):
-        self.amb_end = self.now + random.uniform(12, 30)
-        self.set_state('ambush')
-
-    def st_ambush(self, dt):
-        sp, s = self.sp, self.s
-        sp.threat += (0.45 - sp.threat) * min(1.0, dt * 3)
-        sp.dphase += dt * 1.5
-        if self.cdist() < 450 * s:
-            self.face(self.cur[0], self.cur[1], dt, 1.2)
-        if self.now > self.amb_end:
-            self.go_idle(1.0, True)
 
     # --- fenêtres : elle se perche sur le bord supérieur des fenêtres ouvertes
     def set_windows(self, lst):
@@ -3399,8 +3323,7 @@ class Pet:
         elif act == 'show':
             self.dance_ok = 0.0
             {'peacock': self.start_dance, 'regius': self.start_regius_show, 'widow': self.start_hang,
-             'tarantula': self.start_threat, 'wolf': self.start_unload, 'pholcus': self.start_whirl,
-             'crab': self.start_ambush}[sp.species]()
+             'tarantula': self.start_threat, 'wolf': self.start_unload, 'pholcus': self.start_whirl}[sp.species]()
         elif act == 'race':
             self.menu_page = 'race'
             self.menu_open = True                           # reste ouvert : on affiche l'onglet Race
@@ -3635,7 +3558,7 @@ class Pet:
         for q in range(3):
             self.hearts.append([sp.x + (q - 1) * 16 * s, sp.y - 30 * s - q * 6 * s, -q * 0.12])
         if self.state in ('dance_go', 'dance', 'dance_end', 'rgo', 'rwave', 'rjump', 'pet', 'hang', 'threat', 'burrow',
-                          'burrow_go', 'whirl', 'ambush', 'unload'):
+                          'burrow_go', 'whirl', 'unload'):
             self.go_idle(0.5)
         self.dance_ok = self.now + 8
         if self.log:
@@ -3849,7 +3772,7 @@ class Pet:
                 self.flee_ok = self.now + 4
                 self.start_whirl()
             return
-        if spn in ('widow', 'crab'):                          # tient bon
+        if spn == 'widow':                                    # tient bon
             return
         if self.now > self.flee_ok and self.cspeed > 1400 and self.cdist() < 130 * s:
             self.flee_ang = math.atan2(self.sp.y - self.cur[1], self.sp.x - self.cur[0])
@@ -5880,7 +5803,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.0'
+VERSION = '1.2.1'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
@@ -12165,7 +12088,6 @@ PRIVACY_TEXT = [
         "Il regarde la position et la taille des fenêtres ouvertes, pour que l'animal marche dessus. Jamais leur contenu.",
         "Il suit la position de ta souris et ses boutons (caresses, jeux), et la touche Ctrl pour Ctrl + clic sur le panier.",
         "Raccourcis : seulement Ctrl+Alt+H (tout cacher) et Ctrl+Alt+Q (quitter), déclarés à Windows. Aucune autre touche n'est lue.",
-        "L'araignée caméléon lit la couleur de l'écran juste sous elle, pour prendre la même couleur.",
         "Il se met en pause et se cache quand un jeu ou une vidéo est en plein écran."]),
     ('Ce qu\'il enregistre', [
         "Tes réglages et la vie de tes animaux, dans un fichier sur ton PC (dossier %APPDATA%\\DesktopPet). Rien d'autre.",
@@ -12581,7 +12503,6 @@ def main():
     flytest = '--flytest' in argv
     selftest = '--selftest' in argv
     speed = float(opt('--speed', 1.0))
-    shots = opt('--shots', None)
     here = app_dir
 
     if not selftest and '--multi' not in argv:
@@ -12653,14 +12574,10 @@ def main():
         cursor = {'p': ((l + r) / 2, (t + b) / 2), 'phase': 0, 't0': 0.0}
         shot_done = set()
 
-        def shot(name):
-            if shots and name not in shot_done:
+        def shot(name):                                          # etape du test atteinte (aucune capture d'ecran)
+            if name not in shot_done:
                 shot_done.add(name)
-                try:
-                    from PIL import ImageGrab
-                    ImageGrab.grab().save(os.path.join(shots, name + '.png'))
-                except Exception as e:
-                    print('capture impossible', e)
+                print('etape', name)
 
         def scripted():
             ph = cursor['phase']
@@ -12788,22 +12705,6 @@ def main():
         else:
             PREFS['autostart'] = autostart_get()
 
-    def sample_color(x, y):
-        try:
-            gdi = ctypes.windll.gdi32
-            gdi.GetPixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
-            gdi.GetPixel.restype = wintypes.DWORD
-            user32.GetDC.restype = wintypes.HDC
-            user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
-            hdc = user32.GetDC(None)
-            v = gdi.GetPixel(hdc, int(x) + MON['ox'], int(y) + MON['oy'])
-            user32.ReleaseDC(None, hdc)
-            if v == 0xFFFFFFFF:
-                return None
-            return (float(v & 0xFF), float((v >> 8) & 0xFF), float((v >> 16) & 0xFF))
-        except Exception:
-            return None
-
     def wire(p_):
         p_.getbtn = lambda: user32.GetAsyncKeyState(0x01) & 0x8000
         p_.getbtn2 = lambda: user32.GetAsyncKeyState(0x02) & 0x8000
@@ -12818,8 +12719,6 @@ def main():
         p_.bug_cb = report_bug
         if hasattr(p_, 'life'):
             p_.ask_name_cb, p_.reset_cb, p_.load_cb = ask_pet_name, new_animal, open_saves
-        if hasattr(p_, 'sample_cb'):
-            p_.sample_cb = sample_color
         return p_
 
     def switch_animal(kind, life=None, coat=None):
