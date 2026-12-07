@@ -1960,7 +1960,12 @@ class AACanvas:
         wi = max(1, int(round(w * S)))
         seq = pts + ([pts[0]] if closed else [])
         if len(seq) >= 2:
-            self.d.line(seq, fill=col, width=wi, joint='curve')
+            self.d.line(seq, fill=col, width=wi)
+            if wi > 2 and len(seq) > 2:                  # coins arrondis : un disque a chaque coin (bien plus rapide que joint='curve')
+                r = wi / 2.0
+                ell = self.d.ellipse
+                for p in (seq[1:-1] if not closed else seq[:-1]):
+                    ell([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=col)
         if caps and wi > 2:
             r = wi / 2.0
             for p in (pts[0], pts[-1]):
@@ -2033,7 +2038,7 @@ class AACanvas:
 
     def render(self):
         """Image finale (reduite) : les bords sont de vrais degrades de transparence."""
-        return self.img.resize((self.w, self.h), _PI.LANCZOS)
+        return self.img.reduce(self.SS)               # moyenne de chaque carre 3x3 : lisse et tres rapide
 
     def flush(self):                                  # variante sans fenetre a part : posee sur le canvas (fond opaque)
         import base64
@@ -5803,7 +5808,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.1'
+VERSION = '1.2.2'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
@@ -12439,6 +12444,24 @@ for _c in (Pet, CatPet, DogPet, GoatPet, FerretPet, OctopusPet):
         _wrap_action(_c)
 
 
+CALM_MS = {'sleep': 100, 'loaf': 100, 'idle': 50}               # animal au repos : 10 ou 20 images/s au lieu de 30
+
+
+def frame_ms(pet):
+    """Temps entre deux images. Au repos, loin de la souris, on dessine moins souvent ; des que la souris
+    approche, bouge vite, ou qu'un menu est ouvert, on revient a 30 images/s."""
+    try:
+        ms = CALM_MS.get(pet.state)
+        if ms is None or pet.menu_open or pet.interactive or pet.cspeed > 400:
+            return 33
+        body = getattr(pet, 'cat', None) or getattr(pet, 'sp', None)
+        if body is None or math.hypot(pet.cur[0] - body.x, pet.cur[1] - body.y) < 300 * getattr(pet, 's', 1.0):
+            return 33
+        return ms
+    except Exception:
+        return 33
+
+
 def main():
     argv = sys.argv[1:]
 
@@ -13179,7 +13202,7 @@ def main():
                 except Exception:
                     pass
                 return
-        wait = max(1, 33 - int((time.perf_counter() - t0) * 1000))
+        wait = max(1, frame_ms(pet) - int((time.perf_counter() - t0) * 1000))
         root.after(wait, tick)
 
     root.after(10, tick)
