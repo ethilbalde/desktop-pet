@@ -1,8 +1,6 @@
 @echo off
-rem Construit DesktopPet.exe (un seul fichier, sans Python requis pour l'utilisateur).
-rem Prerequis sur ta machine : Python + "pip install pyinstaller pillow"
+rem Construit Desktop Pet : version portable (DesktopPet.exe), version dossier et installateur (DesktopPet-Setup.exe).
+rem Prerequis : Python + "pip install pyinstaller pillow", et Inno Setup 6 (gratuit, https://jrsoftware.org/isdl.php)
 cd /d "%~dp0"
-python -m PyInstaller --onefile --noconsole --name DesktopPet --exclude-module numpy --exclude-module PIL.ImageQt --exclude-module PIL.ImageTk --exclude-module unittest --exclude-module pydoc --exclude-module doctest araignee.py
-echo.
-echo Termine : dist\DesktopPet.exe
+python construire.py
 pause

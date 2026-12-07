@@ -8,3 +8,4 @@ dist/
 pet_live_*.json
 pet_live_*.tmp
 araignee_config_*.json
+show_request

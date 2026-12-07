@@ -5880,8 +5880,11 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.1.8'
+VERSION = '1.2.0'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
+# rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
+BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
+BUG_FIELDS = ('entry.1241987234', 'entry.203665099')          # Titre, Rapport
 
 
 def ver_tuple(v):
@@ -5907,6 +5910,8 @@ class Updater:
         self.ready = None
         self.frozen = bool(getattr(sys, 'frozen', False))
         self.exe_path = sys.executable if self.frozen else ''
+        self.installed = self.frozen and os.path.exists(os.path.join(os.path.dirname(sys.executable), 'unins000.exe'))
+        self.installer = False                                    # True : self.ready est un installateur a lancer
 
     def start(self):
         if self.busy:
@@ -5930,20 +5935,42 @@ class Updater:
             if not self.frozen:
                 self.msg = 'v%s disponible (version sources : rien remplace)' % tag.lstrip('vV')
                 return
-            asset = next((a for a in data.get('assets', []) if str(a.get('name', '')).lower().endswith('.exe')), None)
+            assets = data.get('assets', [])
+            setup = next((a for a in assets if str(a.get('name', '')).lower() == 'desktoppet-setup.exe'), None)
+            if self.installed:                                   # version installee : on passe par l'installateur
+                asset = setup
+            else:                                                # version portable : l'exe seul
+                asset = next((a for a in assets if str(a.get('name', '')).lower() == 'desktoppet.exe'), None)
             url = str((asset or {}).get('browser_download_url', ''))
             if not url.startswith(self.TRUSTED):
                 self.msg = 'Aucun exe dans la release %s' % tag
                 return
+            digest = str((asset or {}).get('digest') or '')
+            if not digest.lower().startswith('sha256:'):
+                self.msg = 'Mise a jour non verifiable : annulee'
+                return
             self.msg = 'Telechargement de v%s...' % tag.lstrip('vV')
-            dest = self.exe_path + '.new'
+            if self.installed:
+                dest = os.path.join(tempfile.gettempdir(), 'DesktopPet-Setup-%s.exe' % tag.lstrip('vV'))
+            else:
+                dest = self.exe_path + '.new'
             with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=60) as r, open(dest, 'wb') as f:
                 shutil.copyfileobj(r, f)
             if os.path.getsize(dest) < self.MIN_SIZE:
                 os.remove(dest)
                 self.msg = 'Telechargement incomplet'
                 return
-            self.msg = 'v%s prete : redemarrage...' % tag.lstrip('vV')
+            import hashlib
+            h_ = hashlib.sha256()
+            with open(dest, 'rb') as f:
+                for blk in iter(lambda: f.read(1 << 20), b''):
+                    h_.update(blk)
+            if h_.hexdigest().lower() != digest.split(':', 1)[1].strip().lower():
+                os.remove(dest)                                  # pas le bon fichier : on n'y touche pas
+                self.msg = 'Fichier modifie ou abime : mise a jour annulee'
+                return
+            self.msg = 'v%s prete : installation...' % tag.lstrip('vV') if self.installed else 'v%s prete : redemarrage...' % tag.lstrip('vV')
+            self.installer = self.installed
             self.ready = dest
         except Exception as e:
             code = getattr(e, 'code', None)
@@ -5969,7 +5996,7 @@ UPDATER = Updater()
 
 def relaunch_cmd(skip=('--monitor', '--animal', '--autre-ecran')):
     """Ligne de commande pour relancer le programme (sans les options qui ecraseraient les reglages)."""
-    args, it = [], iter(sys.argv[1:])
+    args, it = [], iter(strip_internal(sys.argv[1:]))
     for a in it:
         if a == '--direct':
             continue
@@ -5988,30 +6015,83 @@ def relaunch_cmd(skip=('--monitor', '--animal', '--autre-ecran')):
     return base + args
 
 
-def spawn_script(text, name='araignee_relance.bat'):
+INTERNAL_ARGS = ('--wait-pid', '--finish-update', '--cleanup-update')   # options internes (relance, mise a jour)
+
+
+def strip_internal(args):
+    out, it = [], iter(args)
+    for a in it:
+        if a in INTERNAL_ARGS:
+            next(it, None)
+            continue
+        out.append(a)
+    return out
+
+
+def launch(cmd):
+    """Lance un programme normalement (fenetre visible s'il en a une, pas de script, pas de cmd)."""
     import subprocess
-    path = os.path.join(tempfile.gettempdir(), name)
-    with open(path, 'w', encoding='mbcs', errors='replace') as f:
-        f.write(text)
     # environnement propre : sans ca, l'exe relance croit etre un enfant de celui-ci et cherche
     # ses fichiers dans le dossier temporaire _MEI de l'ancien (supprime a sa fermeture) -> "Failed to load Python DLL"
     env = {k: v for k, v in os.environ.items() if not (k.startswith('_PYI_') or k.startswith('_MEI'))}
     env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
-    subprocess.Popen(['cmd', '/c', path], creationflags=0x08000000 | 0x00000008, close_fds=True, env=env)
+    subprocess.Popen(cmd, close_fds=True, env=env)
+
+
+def wait_pid(pid, timeout=20.0):
+    """Attend que le programme precedent soit ferme (relance, mise a jour)."""
+    try:
+        k32 = ctypes.windll.kernel32
+        k32.OpenProcess.restype = wintypes.HANDLE
+        h = k32.OpenProcess(0x00100000, False, int(pid))        # SYNCHRONIZE
+        if h:
+            k32.WaitForSingleObject(wintypes.HANDLE(h), int(timeout * 1000))
+            k32.CloseHandle(wintypes.HANDLE(h))
+    except Exception:
+        pass
 
 
 def restart_soon():
-    """Relance le programme apres quelques secondes (le temps que celui-ci se ferme)."""
-    cmd = ' '.join('"%s"' % c for c in relaunch_cmd() + ['--direct'])
-    spawn_script('@echo off\r\nping -n 3 127.0.0.1 >nul\r\nstart "" %s\r\ndel "%%~f0"\r\n' % cmd)
+    """Relance le programme : le nouveau attend que celui-ci soit ferme."""
+    launch(relaunch_cmd() + ['--direct', '--wait-pid', str(os.getpid())])
 
 
 def apply_update(new_exe, old_exe, args=()):
-    """Remplace l'exe (impossible tant qu'il tourne : on reessaie jusqu'a ce qu'il soit ferme) puis le relance."""
-    a = ' '.join('"%s"' % x for x in args)
-    spawn_script('@echo off\r\ncopy /y "%s" "%s.old" >nul 2>&1\r\nset n=0\r\n:w\r\nmove /y "%s" "%s" >nul 2>&1\r\nif errorlevel 1 (\r\n  set /a n+=1\r\n'
-                 '  if %%n%% gtr 60 exit /b 1\r\n  ping -n 2 127.0.0.1 >nul\r\n  goto w\r\n)\r\nstart "" "%s" %s\r\ndel "%%~f0"\r\n'
-                 % (old_exe, old_exe, new_exe, old_exe, old_exe, a), 'araignee_maj.bat')
+    """Mise a jour, etape 1 : on lance la nouvelle version ; elle attend que celle-ci se ferme puis prend sa place."""
+    launch([new_exe, '--finish-update', old_exe, '--wait-pid', str(os.getpid())] + strip_internal(list(args)))
+
+
+def finish_update(old_exe, argv):
+    """Mise a jour, etape 2 (dans la nouvelle version) : copie de l'ancien exe en .old, remplacement, relance."""
+    me = sys.executable
+    for _ in range(60):
+        try:
+            try:
+                shutil.copy2(old_exe, old_exe + '.old')
+            except Exception:
+                pass
+            shutil.copy2(me, old_exe)
+            break
+        except Exception:
+            time.sleep(0.5)
+    else:
+        return                                                   # impossible : on garde l'ancienne version
+    launch([old_exe] + strip_internal(argv) + ['--cleanup-update', me])
+
+
+def cleanup_update(path):
+    """Mise a jour, etape 3 : on efface le fichier telecharge (.new) des qu'il est libre."""
+    import threading
+
+    def run():
+        for _ in range(40):
+            try:
+                if path.lower().endswith('.new') and os.path.exists(path):
+                    os.remove(path)
+                return
+            except Exception:
+                time.sleep(0.5)
+    threading.Thread(target=run, daemon=True).start()
 
 
 _MON_COUNT = [0.0, 1]
@@ -9546,6 +9626,7 @@ def paged_menu(page, animal, rows, pet=None):
             out += [r for r in rows if r[1] is None and r[0].startswith('Faim')]
         out += [r for r in rows if r[1] in ACTION_ACTS]
     elif page == 'out':
+        out.append(('Tout cacher (patron !)   Ctrl+Alt+H', 'boss'))
         out += OUT_ITEMS.get(animal, OUT_DEFAULT) + [r for r in rows if r[1] in OUT_ACTS]
     elif page == 'animal':
         out += [r for r in rows if r[1] in ANIMAL_ACTS]
@@ -9570,6 +9651,8 @@ def paged_menu(page, animal, rows, pet=None):
         n = monitor_count()
         if n > 1:
             extra.append(('Ecran : %d sur %d   (changer >)' % (MON.get('index', 1), n), 'monitor'))
+        extra.append(('Tout cacher (patron !)   Ctrl+Alt+H', 'boss'))
+        extra.append(('Confidentialite : ce que fait le programme', 'privacy'))
         extra.append(('Silence la nuit (22h-8h) : ' + ('oui' if PREFS.get('quiet_night', False) else 'non'), 'quiet'))
         if pet is not None and pet.snd.mute_until > time.time():
             extra.append(('Sourdine : encore %d min  (annuler)' % max(1, int((pet.snd.mute_until - time.time()) / 60 + 0.99)), 'mute1h'))
@@ -11986,15 +12069,16 @@ def _anon(text):
 
 
 def bug_dialog(master, info, log_path):
-    """Rapport de bug : on decrit le probleme, on voit exactement ce qui sera envoye, puis GitHub s'ouvre
-    dans le navigateur avec le ticket pre-rempli (c'est toi qui cliques sur « Submit », avec ton compte GitHub)."""
+    """Rapport de bug : on decrit le probleme, on voit exactement ce qui sera envoye, puis il part directement
+    (formulaire Google du createur) : pas besoin de compte, ni de navigateur."""
     import urllib.parse
-    import webbrowser
+    import urllib.request
+    import threading
     w = _dlg_window(master, 'Signaler un bug')
     box = tk.Frame(w, bg=DLG['bg'], padx=24, pady=18)
     box.pack()
     tk.Label(box, text='Signaler un bug', bg=DLG['bg'], fg=DLG['fg'], font=('Segoe UI', 16, 'bold')).pack(anchor='w')
-    tk.Label(box, text="Raconte ce qui s'est passé : ton navigateur va ouvrir un ticket GitHub déjà rempli, tu n'auras plus qu'à l'envoyer.",
+    tk.Label(box, text="Raconte ce qui s'est passé, puis clique sur « Envoyer » : le rapport part directement au créateur, sans compte ni navigateur.",
              bg=DLG['bg'], fg=DLG['sub'], font=('Segoe UI', 9), wraplength=520, justify='left').pack(anchor='w', pady=(2, 10))
     tk.Label(box, text='TITRE', bg=DLG['bg'], fg=DLG['sub'], font=('Segoe UI', 8, 'bold')).pack(anchor='w')
     title = tk.StringVar()
@@ -12033,26 +12117,84 @@ def bug_dialog(master, info, log_path):
             msg.config(text='Écris au moins un titre ou une description.')
             return
         t = title.get().strip() or '[Bug] ' + desc.get('1.0', 'end').strip().splitlines()[0][:60]
-        url = 'https://github.com/%s/issues/new?%s' % (GITHUB_REPO, urllib.parse.urlencode({'title': _anon(t), 'body': body()[:6000], 'labels': 'bug'}))
-        try:
-            webbrowser.open(url)
-        except Exception:
-            msg.config(text="Impossible d'ouvrir le navigateur : utilise « Copier le rapport ».")
-            return
-        w.destroy()
+        data = urllib.parse.urlencode({BUG_FIELDS[0]: _anon(t)[:200], BUG_FIELDS[1]: body()[:20000]}).encode('utf-8')
+        send_btn.config(state='disabled')
+        msg.config(text='Envoi en cours...', fg=DLG['sub'])
+        res = {}
+
+        def post():
+            try:
+                req = urllib.request.Request(BUG_FORM, data=data, headers={'User-Agent': 'DesktopPet/' + VERSION})
+                with urllib.request.urlopen(req, timeout=15) as r_:
+                    res['ok'] = r_.status == 200
+            except Exception:
+                res['ok'] = False
+
+        def wait():
+            if 'ok' not in res:
+                w.after(150, wait)
+                return
+            if res['ok']:
+                msg.config(text='Merci ! Ton rapport est bien parti.', fg='#3c9a52')
+                w.after(1800, w.destroy)
+            else:
+                send_btn.config(state='normal')
+                msg.config(text="L'envoi n'a pas marché (pas d'internet ?). Réessaie, ou utilise « Copier le rapport ».", fg='#d0453a')
+        threading.Thread(target=post, daemon=True).start()
+        w.after(150, wait)
 
     def copy():
         w.clipboard_clear()
         w.clipboard_append((title.get().strip() + '\n\n' if title.get().strip() else '') + body())
-        msg.config(text='Rapport copié : colle-le dans un ticket sur github.com/%s/issues' % GITHUB_REPO, fg=DLG['sub'])
+        msg.config(text='Rapport copié : tu peux le coller où tu veux (e-mail, message...).', fg=DLG['sub'])
     row = tk.Frame(box, bg=DLG['bg'])
     row.pack(fill='x', pady=(8, 0))
-    _btn(row, 'Ouvrir le ticket sur GitHub', send, main=True).pack(side='right')
+    send_btn = _btn(row, 'Envoyer', send, main=True)
+    send_btn.pack(side='right')
     _btn(row, 'Copier le rapport', copy).pack(side='right', padx=8)
     _btn(row, 'Annuler', w.destroy).pack(side='left')
     w.bind('<Escape>', lambda e: w.destroy())
     _dlg_place(w)
     w.after(60, te.focus_set)
+    return w
+
+
+PRIVACY_TEXT = [
+    ('Ce qu\'il fait sur ton ordinateur', [
+        "Il dessine ton animal dans des fenêtres transparentes, toujours au premier plan, que les clics traversent.",
+        "Il regarde la position et la taille des fenêtres ouvertes, pour que l'animal marche dessus. Jamais leur contenu.",
+        "Il suit la position de ta souris et ses boutons (caresses, jeux), et la touche Ctrl pour Ctrl + clic sur le panier.",
+        "Raccourcis : seulement Ctrl+Alt+H (tout cacher) et Ctrl+Alt+Q (quitter), déclarés à Windows. Aucune autre touche n'est lue.",
+        "L'araignée caméléon lit la couleur de l'écran juste sous elle, pour prendre la même couleur.",
+        "Il se met en pause et se cache quand un jeu ou une vidéo est en plein écran."]),
+    ('Ce qu\'il enregistre', [
+        "Tes réglages et la vie de tes animaux, dans un fichier sur ton PC (dossier %APPDATA%\\DesktopPet). Rien d'autre.",
+        "Il ne se lance avec Windows que si tu l'actives (Réglages > Lancer avec Windows)."]),
+    ('Ce qu\'il envoie sur internet : seulement quand tu cliques', [
+        "« Mise à jour » : il demande à GitHub s'il y a une nouvelle version, la télécharge et vérifie son empreinte SHA-256 avant de l'installer.",
+        "« Un bug ? » > « Envoyer » : le rapport que tu as écrit, avec la version, Windows et la taille de l'écran. Tu vois tout avant l'envoi, ton nom d'utilisateur est retiré.",
+        "Aucune publicité, aucun pisteur, aucune statistique."]),
+]
+
+
+def privacy_dialog(master):
+    """Fenetre « Confidentialite » : tout ce que le programme fait, enregistre et envoie."""
+    w = _dlg_window(master, 'Confidentialité')
+    box = tk.Frame(w, bg=DLG['bg'], padx=24, pady=18)
+    box.pack()
+    tk.Label(box, text='Confidentialité', bg=DLG['bg'], fg=DLG['fg'], font=('Segoe UI', 16, 'bold')).pack(anchor='w')
+    tk.Label(box, text='Desktop Pet v%s — le code est public : github.com/%s' % (VERSION, GITHUB_REPO), bg=DLG['bg'], fg=DLG['sub'],
+             font=('Segoe UI', 9)).pack(anchor='w', pady=(2, 8))
+    for title, items in PRIVACY_TEXT:
+        tk.Label(box, text=title.upper(), bg=DLG['bg'], fg=DLG['sub'], font=('Segoe UI', 8, 'bold')).pack(anchor='w', pady=(8, 2))
+        for it in items:
+            tk.Label(box, text='•  ' + it, bg=DLG['bg'], fg=DLG['fg'], font=('Segoe UI', 10), wraplength=560, justify='left').pack(anchor='w')
+    row = tk.Frame(box, bg=DLG['bg'])
+    row.pack(fill='x', pady=(14, 0))
+    _btn(row, 'OK', w.destroy, main=True).pack(side='right')
+    w.bind('<Escape>', lambda e: w.destroy())
+    w.bind('<Return>', lambda e: w.destroy())
+    _dlg_place(w)
     return w
 
 
@@ -12074,9 +12216,32 @@ def set_clickthrough(top, on):
     user32.SetWindowLongW(top, -20, st)
 
 
-def quit_hotkey():
-    down = lambda vk: user32.GetAsyncKeyState(vk) & 0x8000
-    return down(0x11) and down(0x12) and down(ord('Q'))
+BOSS = {'on': False, 't': 0.0}                                # « touche patron » : tout disparait d'un coup
+HOTKEY = {'quit': 0, 'boss': 0, 'ok': None}
+
+
+def start_hotkeys():
+    """Ctrl+Alt+Q (quitter) et Ctrl+Alt+H (tout cacher) : declares a Windows avec RegisterHotKey,
+    qui ne previent le programme que pour ces deux combinaisons (aucune autre touche n'est lue)."""
+    import threading
+
+    def run():
+        u32 = ctypes.windll.user32
+        u32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
+        mods = 0x0001 | 0x0002 | 0x4000                          # ALT | CONTROL | NOREPEAT
+        HOTKEY['ok'] = (bool(u32.RegisterHotKey(None, 1, mods, ord('Q'))), bool(u32.RegisterHotKey(None, 2, mods, ord('H'))))
+        msg = wintypes.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            if msg.message == 0x0312:                            # WM_HOTKEY
+                if msg.wParam == 1:
+                    HOTKEY['quit'] += 1
+                elif msg.wParam == 2:
+                    HOTKEY['boss'] += 1
+    threading.Thread(target=run, daemon=True).start()
+
+
+def boss_set(on):
+    BOSS['on'], BOSS['t'] = bool(on), time.time()
 
 
 def run_launcher(cfg):
@@ -12147,7 +12312,8 @@ MENU_ICONS = {
     'update': ('\u21bb', '#6bcf7f'), 'bug': ('\u26a0', '#f0c24a'), 'monitor': ('\u25ad', '#c9b8ff'), 'quality': ('\u25d0', '#c9b8ff'),
     'launcher': ('\u2630', '#c9b8ff'), 'autostart': ('\u25b6', '#c9b8ff'), 'cute': ('\u2665', '#ff9de0'), 'buddy': ('\u2665', '#ff9de0'),
     'ambient': ('\u2726', '#9fe08a'), 'species': ('\u25c6', '#c9b8ff'), 'comp': ('\u2665', '#ff9de0'), 'dew': ('\u2022', '#7ec8f0'),
-    'color': ('\u25d0', '#ff9de0'), 'hide': ('\u25cc', '#b9b2c2'), 'wash': ('\u2248', '#7ec8f0'),
+    'color': ('\u25d0', '#ff9de0'), 'hide': ('\u25cc', '#b9b2c2'), 'wash': ('\u2248', '#7ec8f0'), 'boss': ('\u25c9', '#ee5a5a'),
+    'privacy': ('\u2139', '#7ec8f0'),
 }
 
 
@@ -12313,7 +12479,7 @@ def _wrap_rows(cls):
     cls.state_rows = state_rows
 
 
-COMMON_ACTS = ('addpet', 'dismiss', 'quiet', 'mute1h')
+COMMON_ACTS = ('addpet', 'dismiss', 'quiet', 'mute1h', 'boss', 'privacy')
 
 
 def _wrap_action(cls):
@@ -12332,6 +12498,11 @@ def _wrap_action(cls):
                 self.cfg_save({'quiet_night': PREFS['quiet_night']})
         elif act == 'mute1h':
             self.snd.mute_until = 0.0 if self.snd.mute_until > time.time() else time.time() + 3600
+        elif act == 'boss':
+            self.menu_open = False
+            boss_set(True)
+        elif act == 'privacy' and MULTI.get('privacy_cb') is not None:
+            MULTI['privacy_cb']()
         return None
     cls.menu_action = menu_action
 
@@ -12352,6 +12523,12 @@ def main():
     def opt(name, default):
         return argv[argv.index(name) + 1] if name in argv else default
 
+    if '--wait-pid' in argv:                                     # relance : on attend que l'ancien soit ferme
+        wait_pid(opt('--wait-pid', '0'))
+    if '--finish-update' in argv and getattr(sys, 'frozen', False):
+        return finish_update(opt('--finish-update', ''), argv)
+    if '--cleanup-update' in argv:
+        cleanup_update(opt('--cleanup-update', ''))
     corner = opt('--corner', 'tr')
     try:
         slot = int(opt('--slot', 1))
@@ -12413,6 +12590,11 @@ def main():
             k32_.CreateMutexW.restype = ctypes.c_void_p
             _mutex = k32_.CreateMutexW(None, False, 'Local\\AraigneeBureauPet' + ('' if slot == 1 else '_%d' % slot))
             if k32_.GetLastError() == 183:                         # ERROR_ALREADY_EXISTS : déjà lancée
+                try:                                               # ... on lui demande de reapparaitre (touche patron)
+                    with open(os.path.join(app_dir, 'show_request'), 'w') as f_:
+                        f_.write(str(time.time()))
+                except Exception:
+                    pass
                 return
         except Exception:
             pass
@@ -12596,7 +12778,7 @@ def main():
     if slot == 1 and not selftest and not any(a in argv for a in ('--regtest', '--dancetest', '--flytest', '--switchtest')):
         want = cfg.get('autostart')
         if want is None:
-            want = bool(getattr(sys, 'frozen', False))             # l'exe s'installe au demarrage ; les sources non
+            want = autostart_get()                                 # rien sans l'accord de l'utilisateur (case de l'installateur)
             try:
                 save_cfg({'autostart': want})
             except Exception:
@@ -12822,7 +13004,7 @@ def main():
         import subprocess
         cmd = relaunch_cmd(skip=('--monitor', '--animal', '--autre-ecran', '--slot', '--scale', '--corner')) + ['--slot', str(n), '--direct']
         try:
-            subprocess.Popen(cmd, close_fds=True, creationflags=0x00000008 | 0x00000200)
+            launch(cmd)
         except Exception:
             pass
 
@@ -12874,7 +13056,8 @@ def main():
         lf = getattr(p, 'life', None)
         d = {'slot': slot, 't': time.time(), 'x': x + MON['ox'], 'y': y + MON['oy'], 'kind': getattr(p, 'animal', 'spider'),
              'name': (lf.name if lf is not None else '') or '', 'state': str(getattr(p, 'state', '')),
-             'egg': bool(lf is not None and lf.egg_t is not None), 'quit': quit_, 'dismissed': dismissed}
+             'egg': bool(lf is not None and lf.egg_t is not None), 'quit': quit_, 'dismissed': dismissed,
+             'boss': BOSS['on'], 'boss_t': BOSS['t']}
         try:
             tmp = live_path + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
@@ -12895,6 +13078,8 @@ def main():
                 with open(pth, encoding='utf-8') as f:
                     d = json.load(f)
                 fresh = now_ - float(d.get('t', 0)) < 4.0
+                if fresh and float(d.get('boss_t', 0)) > BOSS['t']:   # un autre animal a ete cache / montre
+                    BOSS['on'], BOSS['t'] = bool(d.get('boss')), float(d.get('boss_t', 0))
                 if d.get('dismissed'):
                     gone.append(d.get('slot'))
                 if d.get('slot') == 1:
@@ -12912,6 +13097,12 @@ def main():
     def live_tick(t0):
         if testing or t0 - live_t[0] < 0.25:
             return
+        try:                                                     # double-clic sur le raccourci : il reapparait
+            rq = os.path.getmtime(os.path.join(here, 'show_request'))
+            if BOSS['on'] and rq > BOSS['t']:
+                boss_set(False)
+        except OSError:
+            pass
         live_t[0] = t0
         live_write()
         fr, gone, main_ok = live_read()
@@ -12929,6 +13120,7 @@ def main():
             elif t0 - main_gone[0] > 8.0:
                 root.destroy()
 
+    MULTI['privacy_cb'] = lambda: single('privacy', lambda: privacy_dialog(root))
     if slot == 1:
         MULTI['add_cb'] = add_companion
     else:
@@ -12982,6 +13174,7 @@ def main():
     last = time.perf_counter()
     win_t = [0.0]
     fs_t = [0.0]
+    fs_on = [False]
     top_t = [0.0]
     hidden = [False]
     errs = {'n': 0, 'consec': 0}
@@ -12999,10 +13192,17 @@ def main():
         except Exception:
             pass
 
+    hk_seen = {'quit': 0, 'boss': 0}
+    if slot == 1 and not testing:                                # un seul programme declare les raccourcis ; les compagnons suivent
+        start_hotkeys()
+
     def hotkey_poll():                                           # Ctrl+Alt+Q marche même si le dessin plante
-        if quit_hotkey() and not selftest:
+        if HOTKEY['quit'] != hk_seen['quit']:
             root.destroy()
             return
+        if HOTKEY['boss'] != hk_seen['boss']:                    # Ctrl+Alt+H : tout cacher / tout remontrer
+            hk_seen['boss'] = HOTKEY['boss']
+            boss_set(not BOSS['on'])
         root.after(150, hotkey_poll)
 
     def tick():
@@ -13012,7 +13212,9 @@ def main():
             live_tick(t0)
             if not selftest and t0 - fs_t[0] > 0.5:               # se cache devant un jeu / une vidéo plein écran
                 fs_t[0] = t0
-                fs = other_fullscreen(sw, sh)
+                fs_on[0] = other_fullscreen(sw, sh)
+            if not selftest:
+                fs = fs_on[0] or BOSS['on']                       # ... ou touche patron
                 if fs and not hidden[0]:
                     root.withdraw()
                     hidden[0] = True
@@ -13041,7 +13243,10 @@ def main():
                     pass
                 live_write(quit_=True)                                     # les compagnons se ferment (l'exe doit etre libre)
                 time.sleep(1.2)
-                apply_update(new_exe, UPDATER.exe_path, [x for x in relaunch_cmd()[1:]] + ['--direct'])
+                if UPDATER.installer:                                      # l'installateur s'affiche, remplace et relance
+                    launch([new_exe, '/SILENT', '/NOCANCEL'])
+                else:
+                    apply_update(new_exe, UPDATER.exe_path, [x for x in relaunch_cmd()[1:]] + ['--direct'])
                 root.destroy()
                 return
             if t0 - win_t[0] > 0.4:

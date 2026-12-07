@@ -87,25 +87,37 @@ Chacun a plusieurs pelages, des grimaces (yeux qui louchent, cœurs dans les yeu
 
 **Besoin de concentration ?** Clic droit > *Réglages* > *Pause* : il s'arrête et t'attend sagement (en te fixant avec de grands yeux). Ou *Quitter*, mais il sera content de te revoir au prochain lancement.
 
-**Un vrai problème ?** (un animal coincé, un plantage...) Signale-le directement depuis le programme : clic droit sur l'animal > **Réglages** > **Un bug ?**. Ton navigateur ouvre un ticket déjà rempli, tu n'as plus qu'à l'envoyer.
+**Un vrai problème ?** (un animal coincé, un plantage...) Signale-le directement depuis le programme : clic droit sur l'animal > **Réglages** > **Un bug ?**, puis **Envoyer**. Pas besoin de compte : le rapport part directement (tu vois tout ce qui est envoyé avant).
 
 ## Installation (30 secondes, dont 25 à hésiter)
 
-1. Va dans l'onglet **Releases** de ce dépôt et prends `DesktopPet.exe` dans la dernière version.
-2. Double-clique dessus. C'est tout : **rien à installer, aucun Python, aucune dépendance**. Tout est dans le fichier.
-   - Windows peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**. L'exe n'est pas signé, l'animal non plus.
+1. Va dans l'onglet **Releases** de ce dépôt et prends **`DesktopPet-Setup.exe`** dans la dernière version.
+2. Double-clique dessus et suis l'installateur : **pas besoin d'être administrateur**, aucun Python, aucune dépendance. Tu choisis s'il crée un raccourci sur le Bureau et s'il se lance avec Windows (non, par défaut).
+   - Windows peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**. L'installateur n'est pas encore signé, l'animal non plus.
+   - Tu préfères sans installation ? Prends **`DesktopPet.exe`** (version portable, un seul fichier) et double-clique dessus.
+   - Pour vérifier que le fichier n'a pas été modifié : ses empreintes SHA-256 sont dans les notes de chaque version.
 3. Choisis ton animal et son pelage dans le menu de lancement. Un œuf apparaît.
-4. Adieu productivité. Et pas seulement aujourd'hui : **il se lance tout seul à chaque démarrage de Windows**, pour t'accueillir le matin. Tu préfères qu'il attende sagement que tu l'appelles ? *Réglages* > *Lancer avec Windows : non*.
+4. Adieu productivité. Tu veux qu'il t'accueille chaque matin ? *Réglages* > *Lancer avec Windows : oui*. Sinon, il attend sagement que tu l'appelles : **rien ne se lance avec Windows sans ton accord**.
 
-**Mettre à jour :** *Réglages* > *Mise à jour*. Il télécharge la dernière version depuis GitHub et redémarre, **sans oublier ton animal** (âge, nom, caractère, tout est gardé).
+**Mettre à jour :** *Réglages* > *Mise à jour*. Il télécharge la dernière version depuis GitHub, **vérifie son empreinte SHA-256** (si le fichier a été modifié, il refuse) et redémarre, **sans oublier ton animal** (âge, nom, caractère, tout est gardé).
 
-**Désinstaller (si tu en as le cœur) :** dans *Réglages*, mets *Lancer avec Windows* sur *non*, quitte le programme, supprime `DesktopPet.exe`, puis le dossier `%APPDATA%\DesktopPet` où vivent ses souvenirs. Il ne laisse rien d'autre sur ton PC, pas même une petite crotte.
+**Désinstaller (si tu en as le cœur) :** *Paramètres Windows* > *Applications* > *Desktop Pet* > *Désinstaller*. Tout part (programme, raccourcis, lancement avec Windows), sauf les souvenirs de ton animal dans `%APPDATA%\DesktopPet`, au cas où tu reviendrais : supprime ce dossier pour l'oublier vraiment. Version portable : supprime `DesktopPet.exe` et ce même dossier. Il ne laisse rien d'autre sur ton PC, pas même une petite crotte.
 
 ## Mode d'emploi
 
 - **Clic droit sur l'animal** : le menu. Onglets *État* (jauges, nom, soins), *Actions*, *Sortir*, *Animal* (race, pelage, nouvel animal, charger) et *Réglages* (taille et volume en curseurs, qualité, écran, mise à jour).
 - **Clic sur le panier** : sort un jouet. **Clic droit sur le panier** : proies, balle, boîte en carton.
 - Il disparaît tout seul quand tu lances un jeu ou une vidéo en plein écran. Il a du savoir-vivre.
+- **Ton chef arrive ?** `Ctrl+Alt+H` : tout disparaît d'un coup (animal, panier, jouets). `Ctrl+Alt+H` encore, ou un double-clic sur le raccourci, pour le faire revenir.
+
+## Confidentialité : ce que fait le programme
+
+Tout est aussi dans le programme : *Réglages* > *Confidentialité*.
+
+- **Sur ton ordinateur** : il dessine l'animal dans des fenêtres transparentes que les clics traversent, regarde la position et la taille des fenêtres ouvertes (pour marcher dessus, jamais leur contenu), suit ta souris, et ne réagit qu'à deux raccourcis déclarés à Windows (`Ctrl+Alt+H`, `Ctrl+Alt+Q`). L'araignée caméléon lit la couleur de l'écran juste sous elle.
+- **Ce qu'il enregistre** : tes réglages et la vie de tes animaux, dans `%APPDATA%\DesktopPet`. Rien d'autre.
+- **Ce qu'il envoie sur internet, seulement quand tu cliques** : *Mise à jour* (GitHub) et *Un bug ? > Envoyer* (ton rapport, que tu vois avant l'envoi, sans ton nom d'utilisateur).
+- **Aucune publicité, aucun pisteur, aucune statistique.** Pas de droits administrateur, et rien au démarrage de Windows sans ton accord.
 
 ## Tout ce que tu peux faire avec ta souris (au lieu de travailler)
 
@@ -138,14 +150,14 @@ python araignee.py
 
 Options : `--animal spider|cat|dog|goat|ferret|octopus`, `--monitor 2`, `--scale 1.5`, `--direct` (sans le menu de lancement).
 
-Fabriquer l'exe soi-même :
+Fabriquer l'exe et l'installateur soi-même (il faut aussi [Inno Setup 6](https://jrsoftware.org/isdl.php), gratuit) :
 
 ```
 pip install pyinstaller pillow
-construire_exe.bat
+python construire.py
 ```
 
-Le fichier sort dans `dist\DesktopPet.exe`. Aucun animal n'a été maltraité pendant la compilation.
+Tout sort dans `dist` : `DesktopPet-Setup.exe` (installateur), `DesktopPet.exe` (portable) et `SHA256.txt` (les empreintes). Aucun animal n'a été maltraité pendant la compilation.
 
 ## Licence
 
