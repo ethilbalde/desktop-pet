@@ -5808,11 +5808,12 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.2'
+VERSION = '1.2.3'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
 BUG_FIELDS = ('entry.1241987234', 'entry.203665099')          # Titre, Rapport
+TIP_URL = 'https://ko-fi.com/florentrevol'                     # « Offrir un cafe » : ouvert dans le navigateur, seulement sur clic
 
 
 def ver_tuple(v):
@@ -9592,6 +9593,7 @@ def paged_menu(page, animal, rows, pet=None):
             extra.append(('Mise a jour   (v%s)' % VERSION, 'update'))
             if UPDATER.msg:
                 extra.append((UPDATER.msg, None))
+        extra.append(('Offrir un cafe au createur', 'kofi'))
         extra.append(('Un bug ?', 'bug'))                       # ouvre le rapport de bug (ticket GitHub pre-rempli)
         out += [r for r in base if r[1] not in ('pause', 'quit')] + extra + [r for r in base if r[1] in ('pause', 'quit')]
     return out
@@ -12100,6 +12102,7 @@ PRIVACY_TEXT = [
     ('Ce qu\'il envoie sur internet : seulement quand tu cliques', [
         "« Mise à jour » : il demande à GitHub s'il y a une nouvelle version, la télécharge et vérifie son empreinte SHA-256 avant de l'installer.",
         "« Un bug ? » > « Envoyer » : le rapport que tu as écrit, avec la version, Windows et la taille de l'écran. Tu vois tout avant l'envoi, ton nom d'utilisateur est retiré.",
+        "« Offrir un café au créateur » : ouvre la page Ko-fi dans ton navigateur. Le programme ne te demande jamais rien tout seul.",
         "Aucune publicité, aucun pisteur, aucune statistique."]),
 ]
 
@@ -12165,6 +12168,18 @@ def start_hotkeys():
                 elif msg.wParam == 2:
                     HOTKEY['boss'] += 1
     threading.Thread(target=run, daemon=True).start()
+
+
+def open_tip_page():
+    """Ouvre la page « Offrir un cafe » dans le navigateur (uniquement quand on clique dessus)."""
+    try:
+        os.startfile(TIP_URL)
+    except Exception:
+        try:
+            import webbrowser
+            webbrowser.open(TIP_URL)
+        except Exception:
+            pass
 
 
 def boss_set(on):
@@ -12240,7 +12255,7 @@ MENU_ICONS = {
     'launcher': ('\u2630', '#c9b8ff'), 'autostart': ('\u25b6', '#c9b8ff'), 'cute': ('\u2665', '#ff9de0'), 'buddy': ('\u2665', '#ff9de0'),
     'ambient': ('\u2726', '#9fe08a'), 'species': ('\u25c6', '#c9b8ff'), 'comp': ('\u2665', '#ff9de0'), 'dew': ('\u2022', '#7ec8f0'),
     'color': ('\u25d0', '#ff9de0'), 'hide': ('\u25cc', '#b9b2c2'), 'wash': ('\u2248', '#7ec8f0'), 'boss': ('\u25c9', '#ee5a5a'),
-    'privacy': ('\u2139', '#7ec8f0'),
+    'privacy': ('\u2139', '#7ec8f0'), 'kofi': ('\u2615', '#f2c230'),
 }
 
 
@@ -12406,7 +12421,7 @@ def _wrap_rows(cls):
     cls.state_rows = state_rows
 
 
-COMMON_ACTS = ('addpet', 'dismiss', 'quiet', 'mute1h', 'boss', 'privacy')
+COMMON_ACTS = ('addpet', 'dismiss', 'quiet', 'mute1h', 'boss', 'privacy', 'kofi')
 
 
 def _wrap_action(cls):
@@ -12430,6 +12445,9 @@ def _wrap_action(cls):
             boss_set(True)
         elif act == 'privacy' and MULTI.get('privacy_cb') is not None:
             MULTI['privacy_cb']()
+        elif act == 'kofi':
+            self.menu_open = False
+            open_tip_page()
         return None
     cls.menu_action = menu_action
 
