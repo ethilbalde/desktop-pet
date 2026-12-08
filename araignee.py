@@ -5808,12 +5808,12 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.3'
+VERSION = '1.2.4'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
 BUG_FIELDS = ('entry.1241987234', 'entry.203665099')          # Titre, Rapport
-TIP_URL = 'https://ko-fi.com/florentrevol'                     # « Offrir un cafe » : ouvert dans le navigateur, seulement sur clic
+TIP_URL = 'https://ko-fi.com/ethilbalde'                     # « Offrir un cafe » : ouvert dans le navigateur, seulement sur clic
 
 
 def ver_tuple(v):

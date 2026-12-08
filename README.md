@@ -2,7 +2,7 @@
 
 > **Tu t'ennuies au bureau ?** Voici un petit animal pour te faire passer le temps.
 
-[![Offrir un café](https://img.shields.io/badge/Ko--fi-Offrir%20un%20caf%C3%A9-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/florentrevol)
+[![Offrir un café](https://img.shields.io/badge/Ko--fi-Offrir%20un%20caf%C3%A9-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/ethilbalde)
 
 **Filmé en vrai sur un bureau Windows :**
 
@@ -171,4 +171,4 @@ Libre et gratuit, sous licence [MIT](LICENSE).
 
 ## Soutenir le projet
 
-Desktop Pet est gratuit et le restera. Si ton animal te fait sourire, tu peux m'offrir un café sur [Ko-fi](https://ko-fi.com/florentrevol) ☕ (aussi dans le programme : Réglages > « Offrir un café au créateur »). Merci !
+Desktop Pet est gratuit et le restera. Si ton animal te fait sourire, tu peux m'offrir un café sur [Ko-fi](https://ko-fi.com/ethilbalde) ☕ (aussi dans le programme : Réglages > « Offrir un café au créateur »). Merci !
