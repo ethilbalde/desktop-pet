@@ -4120,6 +4120,16 @@ COATS = {
                    ol='#0d0d12', eye='#f5d442', pat='tux', inner='#ffb3c1'),
     'calico': dict(name='Ecaille', base='#fbf5ee', dark='#d8c9b8', belly='#ffffff', paw=None, muzzle=None,
                    ol='#6a5a50', eye='#62bd72', pat='calico', inner='#ffb3c1', p1='#ee9a3e', p2='#34343e'),
+    'orange': dict(name='Roux', base='#f0a04b', dark='#c67628', belly='#ffd9a8', paw=None, muzzle='#ffe6c4',
+                   ol='#6b3510', eye='#e8b832', pat=None, inner='#ffb3c1'),
+    'chartreux': dict(name='Chartreux', base='#8e97a6', dark='#6a7382', belly='#a7afbc', paw=None, muzzle=None,
+                      ol='#2e3440', eye='#f2a83a', pat=None, inner='#c99aa8'),
+    'greytabby': dict(name='Tigre gris', base='#a9adb6', dark='#5c616c', belly='#e6e8ec', paw='#eef0f3', muzzle='#eef0f3',
+                      ol='#2e323a', eye='#7cc46a', pat='tabby', inner='#ffb3c1'),
+    'cream': dict(name='Creme', base='#f6dcb4', dark='#dcb27c', belly='#fff3e0', paw='#fff3e0', muzzle='#fff3e0',
+                  ol='#8a6440', eye='#d89a3a', pat='tabby', inner='#ffb3c1'),
+    'bluepoint': dict(name='Siamois bleu', base='#eef0f4', dark='#7a8496', belly='#f8f9fb', paw=None, muzzle=None,
+                      ol='#3e4656', eye='#5aa8f2', pat='points', inner='#9aa2b2'),
 }
 COAT_ORDER = list(COATS)
 DOG_COATS = {
@@ -4133,6 +4143,16 @@ DOG_COATS = {
                   ol='#2e3440', eye='#6fb0ee', pat='saddle', inner='#ffb3c1'),
     'chocolate': dict(name='Chocolat', base='#7a5238', dark='#4a2e1e', ear='#5a3a26', belly='#8c6244', paw=None, muzzle='#9a7050',
                       ol='#24140a', eye='#a8743a', pat=None, inner='#ffb3c1'),
+    'blacklab': dict(name='Labrador noir', base='#2e2c30', dark='#18171a', ear='#242226', belly='#3a383d', paw=None, muzzle='#3e3b40',
+                     ol='#0c0b0d', eye='#8a5a2a', pat=None, inner='#ffb3c1'),
+    'shepherd': dict(name='Berger allemand', base='#c8904c', dark='#2a2220', ear='#2a2220', belly='#e0b878', paw='#d8a462', muzzle='#e0b878',
+                     ol='#1c1410', eye='#8a5a2a', pat='saddle', inner='#ffb3c1'),
+    'corgi': dict(name='Corgi', base='#e39a4a', dark='#c2742c', ear='#d4883c', belly='#ffffff', paw='#ffffff', muzzle='#ffffff',
+                  ol='#5e3412', eye='#8a5a2a', pat=None, inner='#ffb3c1'),
+    'samoyed': dict(name='Samoyede', base='#fbfaf6', dark='#dcd6cc', ear='#f2eee6', belly='#ffffff', paw=None, muzzle='#ffffff',
+                    ol='#8a8278', eye='#3a2a1a', pat=None, inner='#ffb3c1'),
+    'merle': dict(name='Berger australien', base='#b9c0cc', dark='#3a3e48', ear='#3a3e48', belly='#ffffff', paw='#ffffff', muzzle='#ffffff',
+                  ol='#2a2e36', eye='#6fb0ee', pat='spots', inner='#ffb3c1'),
 }
 DOG_ORDER = list(DOG_COATS)
 GOAT_COATS = {
@@ -4146,6 +4166,16 @@ GOAT_COATS = {
                 ol='#4a3a2c', eye='#e8b832', pat='patch', inner='#ffb3c1', beard='#fbf7ef', horn='#d9cdb0', socks=False),
     'grise': dict(name='Grise', base='#a79e90', dark='#403c38', ear='#8f8678', belly='#d6cfc2', paw='#26201f', muzzle='#cfc7b8',
                   ol='#2e2a28', eye='#d8a830', pat='stripe', inner='#ffb3c1', beard='#403c38', horn='#cfc4a8', socks=True),
+    'choco_chevre': dict(name='Chocolat', base='#6a4630', dark='#3e2818', ear='#5a3a26', belly='#8a6446', paw='#2a1c14', muzzle='#8c684c',
+                     ol='#22140a', eye='#e0b030', pat=None, inner='#ffb3c1', beard='#3e2818', horn='#cfc4a8', socks=False),
+    'rousse': dict(name='Rousse', base='#d9783a', dark='#8a4418', ear='#c46a30', belly='#f0c090', paw='#3a2418', muzzle='#f0c8a0',
+                   ol='#4a2410', eye='#e8b832', pat='stripe', inner='#ffb3c1', beard='#8a4418', horn='#e0d5b8', socks=True),
+    'creme': dict(name='Creme', base='#efdcb8', dark='#c9ae84', ear='#e6cfa6', belly='#fbf1dc', paw='#6a5a48', muzzle='#fbf1dc',
+                  ol='#6a5438', eye='#e8c040', pat=None, inner='#ffb3c1', beard='#e6d2ac', horn='#d9cdb0', socks=False),
+    'vache': dict(name='Noire et blanche', base='#f6f3ec', dark='#2e2c32', ear='#2e2c32', belly='#ffffff', paw='#2a282e', muzzle='#ffffff',
+                  ol='#3a3640', eye='#e8b832', pat='patch', inner='#ffb3c1', beard='#f6f3ec', horn='#cfc4a8', socks=False),
+    'chamoisee': dict(name='Chamoisee', base='#a86a3a', dark='#2a1e18', ear='#94603a', belly='#d0a070', paw='#1e1612', muzzle='#c99a6a',
+                      ol='#2a1a10', eye='#e8b832', pat='stripe', inner='#ffb3c1', beard='#2a1e18', horn='#cfc4a8', socks=True),
 }
 GOAT_ORDER = list(GOAT_COATS)
 FERRET_COATS = {
@@ -4159,6 +4189,16 @@ FERRET_COATS = {
                     mask='#5a5860', tail='#74727a', nose='#b88a94', ol='#34323a', eye='#140c0a', pat=None, inner='#ffb3c1', socks=True),
     'cannelle': dict(name='Cannelle', base='#b87a44', dark='#6a3c1e', head='#e0c08e', ear='#a06a38', belly='#e6c898', paw='#8a5428', muzzle='#f1e0bc',
                      mask='#8a5428', tail='#9a5e30', nose='#c47c82', ol='#4a2a12', eye='#1a0e0a', pat=None, inner='#ffb3c1', socks=False),
+    'choco_furet': dict(name='Chocolat', base='#5a3a26', dark='#2e1c12', head='#b08a66', ear='#4a3020', belly='#9a7656', paw='#2e1c12', muzzle='#dcc4a4',
+                     mask='#2e1c12', tail='#3e2818', nose='#a8686e', ol='#1e1008', eye='#140c0a', pat=None, inner='#ffb3c1', socks=True),
+    'noir': dict(name='Noir', base='#2e2a2a', dark='#141212', head='#6a625e', ear='#242020', belly='#4a4444', paw='#141212', muzzle='#a8a09a',
+                 mask='#141212', tail='#1e1a1a', nose='#7a5a5e', ol='#0a0808', eye='#140c0a', pat=None, inner='#ffb3c1', socks=True),
+    'champagne': dict(name='Champagne', base='#d6b48a', dark='#a8845c', head='#f0e0c6', ear='#c4a07a', belly='#efdcbe', paw='#b8946a', muzzle='#fbf3e6',
+                      mask='#c4a07a', tail='#c09a70', nose='#e49aa2', ol='#6a4a2a', eye='#2a1410', pat=None, inner='#ffb3c1', socks=False),
+    'siamois': dict(name='Siamois', base='#a88a6a', dark='#5a4230', head='#e6d6c0', ear='#8a6c50', belly='#d8c6ac', paw='#5a4230', muzzle='#f6ecdc',
+                    mask='#7a5c44', tail='#5a4230', nose='#d08a92', ol='#3a2618', eye='#140c0a', pat=None, inner='#ffb3c1', socks=True),
+    'blanc': dict(name='Blanc aux yeux noirs', base='#fbf7f0', dark='#e6dccf', head='#fffbf5', ear='#f4dcd4', belly='#fffaf2', paw='#f2e8de', muzzle='#ffffff',
+                  mask=None, tail='#f6efe6', nose='#f09aa8', ol='#9a8a7e', eye='#140c0a', pat=None, inner='#ffb3c1', socks=False),
 }
 FERRET_ORDER = list(FERRET_COATS)
 
@@ -5808,7 +5848,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.4'
+VERSION = '1.2.5'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
@@ -6294,7 +6334,7 @@ class CatPet:
         u = self.u
         pl = [dict(key=('ground', 0), x0=l + 4, x1=r - 4, y=b)]
         for hw, wl, wt, wr, wb in self.windows:
-            if wt > t + 100 * u and wr - wl >= 250:
+            if wt > t + min(45 * u, 80) and wr - wl >= 250:            # meme une fenetre tout en haut de l'ecran
                 pl.append(dict(key=('win', hw), x0=wl + 8, x1=wr - 8, y=wt))
         bk = self.bk
         if bk.litter:                                    # bac a litiere : on marche dans le sable
@@ -6375,8 +6415,8 @@ class CatPet:
         a.vy += self.g * dt
         ct.x += a.vx * dt
         ct.y += a.vy * dt
-        if ct.y < t + 70 * u:                                   # plafond : le haut de l'écran
-            ct.y = t + 70 * u
+        if ct.y < t + min(40 * u, 70):                          # plafond : le haut de l'écran
+            ct.y = t + min(40 * u, 70)
             a.vy = max(a.vy, 0.0)
         if ct.x < l + 8 * u or ct.x > r - 8 * u:
             ct.x = clamp(ct.x, l + 8 * u, r - 8 * u)
@@ -7156,6 +7196,12 @@ class CatPet:
             self.vx = clamp((self.cur[0] - self.pcur[0]) * 20, -500, 500)
             self.vy = clamp((self.cur[1] - self.pcur[1]) * 20, -600, 300)
             self.set_state('fall')
+            if abs(self.vx) < 300 and self.vy < 200:                 # lache doucement avec le bord d'une fenetre a hauteur du corps : il s'y pose
+                for p in self.plats:
+                    if p['key'][0] == 'win' and p['x0'] <= ct.x <= p['x1'] and ct.y - 70 * u <= p['y'] <= ct.y:
+                        ct.y = p['y'] - 1
+                        self.vx = self.vy = 0.0
+                        break
 
     def held_eat(self, o):
         ct, u = self.cat, self.u
@@ -10515,6 +10561,11 @@ OCTO_COATS = {
     'violet': dict(name='Violet',    base='#b996f2', dark='#946cd8', light='#e4d6ff', ol='#4a2a86', eye='#2a2240', spot='#d2bcff'),
     'nuit':   dict(name='Bleu nuit', base='#5b7fd6', dark='#3f60b4', light='#bcd0ff', ol='#1c2a66', eye='#1a1a2e', spot='#86a4ec'),
     'dumbo':  dict(name='Dumbo',     base='#ffc9ae', dark='#f0a888', light='#fff0e6', ol='#8a4a30', eye='#2a1e1a', spot='#ffdcc8', dumbo=True),
+    'menthe':    dict(name='Menthe',     base='#8fe0c0', dark='#62c4a0', light='#d6f7ea', ol='#1e6a52', eye='#1a2a26', spot='#b8eed8'),
+    'citron':    dict(name='Citron',     base='#ffe27a', dark='#f0c444', light='#fff6c8', ol='#86661a', eye='#3a2e1a', spot='#fff0a8'),
+    'turquoise': dict(name='Turquoise',  base='#6fd6e6', dark='#44b6cc', light='#c8f4fa', ol='#145a6a', eye='#12262e', spot='#a0e8f2'),
+    'galaxie':   dict(name='Galaxie',    base='#5a4aa0', dark='#3e3080', light='#a898e8', ol='#1a1240', eye='#0e0a20', spot='#ffe680'),
+    'dumbobleu': dict(name='Dumbo bleu', base='#a8c8ff', dark='#80a8f0', light='#e6f0ff', ol='#2a4a8a', eye='#1a1e2e', spot='#c8dcff', dumbo=True),
 }
 OCTO_ORDER = list(OCTO_COATS)
 OCTO_MOODS = {'content': '#ff6f9f', 'calme': '#6fa8ff', 'fache': '#ff4433', 'peur': '#f6f3f0'}
