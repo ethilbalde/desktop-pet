@@ -53,8 +53,6 @@ user32.GetParent.restype = wintypes.HWND
 user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_ubyte, wintypes.DWORD]
 
 KEY = '#010203'          # couleur rendue transparente
-BODY = '#2e1f40'
-SHINE = '#40342d'
 WEB_LIGHT = '#f4f4f4'
 WEB_SHADOW = '#262626'
 PI = math.pi
@@ -2039,14 +2037,6 @@ class AACanvas:
     def render(self):
         """Image finale (reduite) : les bords sont de vrais degrades de transparence."""
         return self.img.reduce(self.SS)               # moyenne de chaque carre 3x3 : lisse et tres rapide
-
-    def flush(self):                                  # variante sans fenetre a part : posee sur le canvas (fond opaque)
-        import base64
-        buf = io.BytesIO()
-        self.render().save(buf, 'PNG', compress_level=1)
-        ph = tk.PhotoImage(data=base64.b64encode(buf.getvalue()).decode('ascii'))
-        self.c.create_image(self.x0, self.y0, image=ph, anchor='nw')
-        return ph
 
 
 class BITMAPINFOHEADER(ctypes.Structure):
@@ -5848,7 +5838,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.5'
+VERSION = '1.2.6'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
@@ -9328,10 +9318,6 @@ class CatPet:
             fs = -int(12 * self.s)
             for dx, dy, col in ((1, 1, '#000000'), (0, 0, '#ffffff')):
                 c.create_text(ct.x + dx, ct.y + oy - 44 * u + dy, text=txt, fill=col, font=('Segoe UI', fs, 'bold'))
-
-    def mood_bar(self, v):
-        n = int(round(clamp(v, 0.0, 1.0) * 8))
-        return '█' * n + '░' * (8 - n)
 
     def state_rows(self):
         L = self.life

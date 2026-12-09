@@ -16,7 +16,27 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(HERE, 'dist')
 SRC = os.path.join(HERE, 'araignee.py')
-EXCL = ['numpy', 'PIL.ImageQt', 'PIL.ImageTk', 'unittest', 'pydoc', 'doctest']
+EXCL = ['numpy', 'PIL.ImageQt', 'PIL.ImageTk', 'PIL.ImageCms', 'PIL.ImageMath', 'unittest', 'pydoc', 'doctest']
+
+# Ce que PyInstaller embarque mais que Desktop Pet n'utilise jamais (le programme ne fait que dessiner et enregistrer du PNG)
+SPEC = """
+import os
+a = Analysis(['araignee.py'], excludes={excl!r}, optimize=2)
+DROP_BIN = ('PIL/_avif', 'PIL/_webp', 'PIL/_imagingcms', 'PIL/_imagingmath')   # formats AVIF / WebP, profils couleur, calculs
+DROP_DATA = ('_tcl_data/tzdata/', '_tcl_data/msgs/')                            # fuseaux horaires et langues de l'horloge Tcl
+KEEP_ENC = ('cp1252.enc', 'cp437.enc', 'cp850.enc', 'iso8859-1.enc', 'iso8859-15.enc', 'ascii.enc')
+def keep(name):
+    n = name.replace(os.sep, '/')
+    if n.startswith(DROP_DATA) or n.startswith(DROP_BIN):
+        return False
+    return not (n.startswith('_tcl_data/encoding/') and not n.endswith(KEEP_ENC))
+a.datas = [x for x in a.datas if keep(x[0])]
+a.binaries = [x for x in a.binaries if keep(x[0])]
+pyz = PYZ(a.pure)
+"""
+SPEC_ONEFILE = "exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name='DesktopPet', console=False, upx=False, version='version_info.txt')"
+SPEC_ONEDIR = ("exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='DesktopPet', console=False, upx=False, version='version_info.txt')\n"
+               "coll = COLLECT(exe, a.binaries, a.datas, upx=False, name='DesktopPet')")
 
 VERSION_INFO = """VSVersionInfo(
   ffi=FixedFileInfo(filevers=({a}, {b}, {c}, 0), prodvers=({a}, {b}, {c}, 0), mask=0x3f, flags=0x0, OS=0x40004,
@@ -66,12 +86,14 @@ def main():
     shutil.copy2(SRC, os.path.join(work, 'araignee.py'))
     with open(os.path.join(work, 'version_info.txt'), 'w', encoding='utf-8') as f:
         f.write(VERSION_INFO.format(a=a, b=b, c=c, v=ver))
-    base = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--noconsole', '--name', 'DesktopPet',
-            '--version-file', 'version_info.txt'] + sum((['--exclude-module', m] for m in EXCL), [])
-    for mode in ('--onefile', '--onedir'):
+    for mode, tail in (('onefile', SPEC_ONEFILE), ('onedir', SPEC_ONEDIR)):
         print('PyInstaller', mode, '...')
-        subprocess.run(base + [mode, '--distpath', os.path.join(work, 'dist' + mode[2:]), '--workpath', os.path.join(work, 'build' + mode[2:]),
-                               'araignee.py'], cwd=work, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        spec = os.path.join(work, mode + '.spec')
+        with open(spec, 'w', encoding='utf-8') as f:
+            f.write(SPEC.format(excl=EXCL) + tail + '\n')
+        subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--distpath', os.path.join(work, 'dist' + mode),
+                        '--workpath', os.path.join(work, 'build' + mode), spec],
+                       cwd=work, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     os.makedirs(DIST, exist_ok=True)
     shutil.copy2(os.path.join(work, 'distonefile', 'DesktopPet.exe'), os.path.join(DIST, 'DesktopPet.exe'))
     shutil.rmtree(os.path.join(DIST, 'DesktopPet'), ignore_errors=True)
