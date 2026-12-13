@@ -5838,7 +5838,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.6'
+VERSION = '1.2.7'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
@@ -6699,7 +6699,7 @@ class CatPet:
         ct, u, s = self.cat, self.u, self.s
         r = random.random()
         p = self.cur_plat()
-        if self.still_t > 50 and random.random() < 0.5:
+        if self.still_t > 30 and random.random() < 0.5:
             return self.start_sleep()
         if self.still_t > 2 and self.cspeed < 80 and abs(self.cur[0] - ct.x) < 700 * (u / 1.75) and random.random() < 0.10:
             return self.set_state('greet')
@@ -7098,7 +7098,7 @@ class CatPet:
             self.zzz.append([hx + 6 * u, hy - 8 * u, 0.0])
             self.sound('purr')
         near = abs(self.cur[0] - ct.x) < 160 * u and abs(self.cur[1] - ct.y) < 160 * u and self.cspeed > 150
-        if near or self.over_cat() or self.cspeed > 1200 or self.state_t > getattr(self, 'sleep_len', 150.0):
+        if near or (self.over_cat() and self.cspeed > 150) or self.state_t > getattr(self, 'sleep_len', 150.0):   # seule la souris tout pres le reveille
             self.set_state('stretch')
 
     def st_stretch(self, dt):
@@ -9237,7 +9237,8 @@ class CatPet:
                 self.say('Sale...')
             elif L.joy < 0.3:
                 self.say('Un calin ?')
-        if (L.energy < 0.12 and st in ('idle', 'walk', 'loaf', 'groom', 'stretch') and self.now > self.auto_sleep_ok
+        nap = L.energy < 0.7 and random.random() < dt * 0.006 * (0.7 - L.energy) / 0.7   # un peu fatigue : petite sieste de temps en temps
+        if ((L.energy < 0.12 or nap) and st in ('idle', 'walk', 'loaf', 'groom', 'stretch') and self.now > self.auto_sleep_ok
                 and self.cur_plat() is not None):
             self.auto_sleep_ok = self.now + 120
             self.say('Zzz...')
@@ -9694,7 +9695,7 @@ class DogPet(CatPet):
         p = self.cur_plat()
         k = u / 1.75
         near = abs(self.cur[0] - ct.x) < 700 * k
-        if self.still_t > 50 and random.random() < 0.5:
+        if self.still_t > 30 and random.random() < 0.5:
             return self.start_sleep()
         if near and self.cspeed < 80 and self.still_t > 1.5 and random.random() < 0.16:
             return self.set_state('greet')
@@ -10062,7 +10063,7 @@ class GoatPet(DogPet):
         p = self.cur_plat()
         k = u / 1.75
         near = abs(self.cur[0] - ct.x) < 700 * k
-        if self.still_t > 50 and random.random() < 0.5:
+        if self.still_t > 30 and random.random() < 0.5:
             return self.start_sleep()
         if near and self.cspeed < 80 and self.still_t > 1.5 and random.random() < 0.14:
             return self.set_state('greet')
@@ -11051,7 +11052,7 @@ class OctopusPet(CatPet):
         ct, u = self.cat, self.u
         r = random.random()
         p = self.cur_plat()
-        if self.still_t > 50 and random.random() < 0.5:
+        if self.still_t > 30 and random.random() < 0.5:
             return self.start_sleep()
         if self.still_t > 2 and self.cspeed < 80 and abs(self.cur[0] - ct.x) < 700 * (u / 1.75) and random.random() < 0.10:
             return self.set_state('greet')
