@@ -4371,6 +4371,8 @@ class Cat:
         self.earback = 0.0
         self.scratching = False
         self.scr_w = 0.0
+        self.licking = False      # toilette : la tete se tourne pour lecher le flanc
+        self.lick_w = 0.0
         self.knead = False
         self.knead_w = 0.0
         self.vib = 0.0
@@ -4580,6 +4582,12 @@ class Cat:
             E['hy'] *= g_
             E['hdy'] *= 1 - 0.1 * k_
             E['feet'] = [(fx * f_, fy * g_) for fx, fy in E['feet']]
+        if self.lick_w > 0.01:                               # toilette : la tete plonge vers le flanc et lèche
+            E, w_ = self.E, self.lick_w
+            tx = E['hx'] * 0.6 + E['sx'] * 0.4
+            ty = E['sy'] - 5 + 1.6 * math.sin(self.paw_ph * 1.3)
+            E['hdx'] += (tx - E['hdx']) * w_
+            E['hdy'] += (ty - E['hdy']) * w_
         if self.dog and self.P['gait'] > 0.3 and grounded and vx_abs > 3 and self.gal < 0.5:
             up = 1.1 * math.sin(4 * PI * self.gp) * clamp(vx_abs / (60 * self.u / 1.75), 0.0, 1.0)   # le corps monte au passage des pattes
             self.E['sy'] -= up
@@ -4605,6 +4613,7 @@ class Cat:
         self.scr_w += ((1.0 if self.scratching else 0.0) - self.scr_w) * min(1.0, dt * 10)
         self.knead_w += ((1.0 if self.knead else 0.0) - self.knead_w) * min(1.0, dt * 10)
         self.dig_w += ((1.0 if self.digging else 0.0) - self.dig_w) * min(1.0, dt * 10)
+        self.lick_w += ((1.0 if self.licking else 0.0) - self.lick_w) * min(1.0, dt * 4)
         self.vib_t += dt * 50
         self.vib_off = self.vib * 0.5 * math.sin(self.vib_t)
         self.twitch = max(0.0, self.twitch - dt * 2)
@@ -4639,6 +4648,8 @@ class Cat:
             htgt = self.yaw + clamp(angdiff(self.yaw, PI / 2), -0.75, 0.75)
         else:
             htgt = self.yaw
+        if self.lick_w > 0.01:                               # toilette : il regarde son flanc, par-dessus l'epaule
+            htgt += angdiff(htgt, self.yaw + (2.5 if math.cos(self.yaw) >= 0 else -2.5)) * self.lick_w
         dh = (htgt - self.hyaw + PI) % (2 * PI) - PI
         self.hyaw = (self.hyaw + dh * min(1.0, dt * 10) + PI) % (2 * PI) - PI
         if self.free_spin:
@@ -5838,7 +5849,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.7'
+VERSION = '1.2.8'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
@@ -6218,6 +6229,7 @@ class CatPet:
     # besoins : 'litter' (chat, furet : bac a litiere), 'walk' (chien : il faut le sortir),
     # 'pellets' (chevre : petites crottes partout), 'ink' (poulpe : un petit nuage, l'eau fait le menage)
     POTTY = 'litter'
+    WASH_AT = 0.75              # propre : il fait sa toilette des 25 % de salete
     OUT_TIME = 12.0                                      # le chien reste dehors 12 s
 
     # ------------------------------------------------------------------ utilitaires
@@ -6273,6 +6285,8 @@ class CatPet:
         if name not in ('rim', 'rim_go', 'jump', 'climb_go', 'climb', 'fall'):
             self.rim = None
         ct.scratching = (name == 'scratch')
+        if name != 'wash_self':
+            ct.licking = False
 
     def view_for_state(self):
         st = self.state
@@ -7120,6 +7134,37 @@ class CatPet:
             ct.dir = 1 if self.cur[0] > ct.x else -1
         if self.state_t > random.uniform(5, 12) or self.over_cat() and self.cspeed > 300:
             self.go_idle(1.0, 'stand')
+
+    def st_wash_self(self, dt):
+        """Toilette complete : lèche sa patte, puis se retourne pour lecher son flanc. La salete baisse."""
+        ct, L, t = self.cat, self.life, self.state_t
+        self.vx = 0.0
+        ct.set_pose('sit', 7)
+        if self.sub == 'a':
+            self.sub, self.wash_c0 = 'b', L.clean
+        L.clean = max(L.clean, self.wash_c0 + (1.0 - self.wash_c0) * min(1.0, t / 11.0))
+        lick = 0.5 + 0.5 * math.sin(t * 11)
+        if t < 5.0:                                              # patte : il se lèche la patte
+            ct.licking = False
+            ct.paw = min(1.0, t / 0.5)
+            ct.paw_to = None
+            ct.blep = lick
+        elif t < 11.0:                                           # flanc : la tete se retourne et lèche
+            ct.paw = max(0.0, (5.5 - t) / 0.5)
+            ct.paw_to = None
+            ct.licking = True
+            ct.blep = lick
+        else:
+            ct.licking, ct.paw, ct.blep = False, 0.0, 0.0
+        ct.eyes = 'happy' if t >= 11.0 else ('closed' if ct.paw > 0.6 or ct.licking else 'open')
+        if self.sub == 'b' and t >= 11.0:
+            self.sub = 'c'
+            self.say(random.choice(('Tout propre !', 'Voila, nickel !')))
+            for _ in range(5):
+                self.sparks.append([ct.x + random.uniform(-25, 25) * self.u, ct.y - random.uniform(10, 50) * self.u,
+                                    random.uniform(-20, 20), -random.uniform(15, 40), 0.0, 'star'])
+        if t > 12.5:
+            self.go_idle(random.uniform(1, 3), 'sit')
 
     def st_groom(self, dt):
         ct = self.cat
@@ -9025,6 +9070,9 @@ class CatPet:
             ct.expr = None
             ct.blep += (0.0 - ct.blep) * min(1.0, dt * 10)
             return
+        if st == 'wash_self':                                    # la toilette gere la langue elle-meme
+            ct.expr = None
+            return
         if st == 'pet':
             self.set_face('heart', 0.4)
         elif st == 'held':
@@ -9237,6 +9285,12 @@ class CatPet:
                 self.say('Sale...')
             elif L.joy < 0.3:
                 self.say('Un calin ?')
+        wa = getattr(self, 'WASH_AT', None)
+        if (wa is not None and L.clean < wa and st in ('idle', 'walk', 'loaf', 'groom', 'stretch')
+                and self.now > getattr(self, 'wash_ok', 0.0) and self.cur_plat() is not None):
+            self.wash_ok = self.now + 45                         # trop sale a son gout : il fait sa toilette
+            self.set_state('wash_self')
+            st = 'wash_self'
         nap = L.energy < 0.7 and random.random() < dt * 0.006 * (0.7 - L.energy) / 0.7   # un peu fatigue : petite sieste de temps en temps
         if ((L.energy < 0.12 or nap) and st in ('idle', 'walk', 'loaf', 'groom', 'stretch') and self.now > self.auto_sleep_ok
                 and self.cur_plat() is not None):
@@ -9640,6 +9694,7 @@ class DogPet(CatPet):
     LOOK_STATES = CatPet.LOOK_STATES + ('beg', 'bark', 'defend', 'fetch')
     FEED_PET = 'wag'                                             # caresse pendant le repas : la queue remue tres vite
     POTTY = 'walk'                                               # il faut le sortir faire ses besoins
+    WASH_AT = None                                               # le chien ne fait pas sa toilette tout seul
     HAPPY =('pet', 'greet', 'beg', 'fetch', 'follow', 'zoom', 'tailchase', 'stretch')
 
     def __init__(self, area, scale, getcursor, log=None, coat='golden'):
@@ -10287,6 +10342,7 @@ class FerretPet(DogPet):
     DIGEST_SLEEP = 300.0 * 1.4                                   # et cinq vraies minutes de sieste
     HAPPY = ()
     SPEED = 1.4
+    WASH_AT = 0.5                                                # le furet supporte d'etre a moitie sale
     WORDS = {'Ouaf !': 'Dook !', 'WOUF !': 'DOOK DOOK !', 'Wouf !': 'Dook !', 'Ouaf ?': 'Dook ?'}
 
     def __init__(self, area, scale, getcursor, log=None, coat='sable'):
@@ -10949,6 +11005,7 @@ class OctopusPet(CatPet):
     ANGRY_STATES = ('defend', 'ink')
     LOOK_STATES = CatPet.LOOK_STATES + ('color', 'belly', 'swat')
     FEED_PET = 'hold'                                            # caresse pendant le repas : il tient le pointeur d'une tentacule
+    WASH_AT = None
     POTTY = 'drops'                                              # de petites crottes, au sol ou lachees en nageant
     WORDS = {'Ronron...': 'Bloub bloub...', 'Je suis le roi !': 'Huit bras, zero souci !', 'Facile.': 'Facile, j ai 8 bras.',
              'Hop hop !': 'Ventouses !', 'Oups !': 'Ca glisse !'}
