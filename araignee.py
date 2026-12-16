@@ -5723,6 +5723,9 @@ class Life:
     HUNGER = 0.0001             # par seconde : le ventre se vide en pres de 3 heures
     ENERGY_DOWN = 0.00015
     ENERGY_UP = 0.002           # endormi, il recupere vite
+    EXHAUSTED = 0.15            # en dessous : epuise, il doit dormir, meme si la souris bouge
+    RESTED = 0.9                # il ne se reveille de lui-meme (ni a cause de la souris) qu'une fois recupere
+    DEEP_SLEEP = 1800.0         # epuise : il lui faut 30 min de sommeil pour recuperer
     CLEAN_DOWN = 0.00006
     JOY_DOWN = 0.00018
     POTTY = 1.0 / (6 * 3600)    # besoin (pipi / caca) : la jauge se remplit en 6 h, il y va quand elle est pleine
@@ -5745,6 +5748,7 @@ class Life:
         self.need_t = 15.0
         self.size_t = 0.0
         self.stage_prev = None
+        self.exhausted = False  # epuise : sommeil obligatoire jusqu'a RESTED (recalcule au lancement)
 
     @classmethod
     def new_egg(cls):
@@ -6250,6 +6254,7 @@ class CatPet:
             self.log(f"[{self.now:6.1f}s] {self.state} -> {name}")
         if self.state == 'sleep' and name != 'sleep':
             self.sleep_len = 150.0                               # la sieste longue (apres le repas) est finie
+            self.stir_t = self.rub_t = 0.0
         self.state = name
         self.state_t = 0.0
         self.sub = 'a'
@@ -6876,8 +6881,9 @@ class CatPet:
                 self.start_jump_random()                          # il prefere s'eloigner
             return
 
-        # 4) pointeur immobile juste au-dessus de sa tete : coup de patte
-        over = abs(dx) < 70 * u and 8 * u < (hy - self.cur[1]) < 110 * u
+        # 4) pointeur immobile juste au-dessus de sa tete (et a portee de patte) : coup de patte
+        lo_, hi_ = self.swat_zone()
+        over = abs(dx) < 70 * u and lo_ < (ct.y - self.cur[1]) / u < hi_
         self.ptr_hover = getattr(self, 'ptr_hover', 0.0) + dt if (over and self.cspeed < 25) else 0.0
         if calm and self.ptr_hover > (0.7 if has('curieux') else 1.3):
             self.ptr_hover, self.ptr_ok = 0.0, self.now + 4
@@ -6952,6 +6958,19 @@ class CatPet:
                 self.pet_ok = self.now + 1.0
                 self.go_idle(random.uniform(1.0, 2.5), 'sit')
 
+    SWAT_REACH = {'beg': 27.0, 'crouch': 24.0}               # allonge de la patte selon la posture (unites)
+    SWAT_HOP = 24.0                                           # petit bond quand le pointeur est au-dessus de la patte tendue
+
+    def swat_top(self):
+        """Hauteur (unites, au-dessus des pieds) que sa patte peut toucher : dresse, patte tendue, avec un petit bond."""
+        return -self.cat.poses['beg']['sy'] + self.SWAT_REACH['beg'] + 4 + self.SWAT_HOP
+
+    def swat_zone(self):
+        """Hauteurs du pointeur (unites, au-dessus des pieds) qui declenchent le coup de patte :
+        juste au-dessus de sa tete (plus bas, le pointeur est sur lui : caresses) et pas plus haut que sa patte."""
+        head_top = (self.cat.y - self.cat.box()[1]) / self.u
+        return head_top + 3, self.swat_top() + 4
+
     def st_swat(self, dt):
         """Coup de patte sur le pointeur : il suit le curseur, se place a bonne distance,
         se dresse sur ses pattes arriere si le pointeur est haut, s'aplatit s'il est au ras du sol,
@@ -6976,7 +6995,7 @@ class CatPet:
             ct.dir = 1 if cx >= ct.x else -1
         # point d'epaule et allonge de la patte
         shx, shy = Pp['sx'], Pp['sy']
-        reach = {'beg': 27.0, 'crouch': 24.0}.get(pose, 22.0)
+        reach = self.SWAT_REACH.get(pose, 22.0)
         ty = clamp(-ry, shy - reach, 0.0)
         hx_ = math.sqrt(max(0.0, reach * reach - (ty - shy) ** 2)) * 0.85
         off = shx + max(6.0, hx_)
@@ -6994,9 +7013,12 @@ class CatPet:
         # la patte : petits coups secs vers le pointeur
         c = math.cos(ct.yaw)
         strike = max(0.0, math.sin(t * 8.5)) ** 0.6
+        # pointeur au-dessus de la patte tendue : il bondit un peu a chaque coup
+        hop = clamp(ry - (-shy + reach + 2), 0.0, self.SWAT_HOP) if pose == 'beg' else 0.0
+        ct.yoff = -hop * strike
         if abs(c) > 0.35:
             lx = (cx - ct.x) / (u * c)                           # cible en coordonnees locales
-            ly = clamp((cy - ct.y) / u, shy - reach - 4, 2.0)
+            ly = clamp((cy - ct.y) / u - ct.yoff, shy - reach - 4, 2.0)
             dx_, dy_ = lx - shx, ly - shy
             dd = math.hypot(dx_, dy_)
             if dd > reach + 4:                                   # trop loin : la patte se tend au maximum
@@ -7019,7 +7041,7 @@ class CatPet:
         elif strike < 0.3:
             self.swat_hit = False
         hx, hy = ct.x, ct.y - 30 * u
-        top = -ct.poses['beg']['sy'] + 27 + 14                    # au-dela, meme dresse il n'y arrive pas
+        top = self.swat_top() + 12                                # au-dela, meme en bondissant il n'y arrive pas
         gone = abs(cx - ct.x) > 260 * u or ry > top or cy > ct.y + 10 * u
         if t > 6.0 or gone or self.cspeed > 900:
             if self.cspeed > 900 and not gone:
@@ -7031,6 +7053,7 @@ class CatPet:
     def end_swat(self):
         ct = self.cat
         ct.paw, ct.paw_to = 0.0, None
+        ct.yoff = 0.0
         self.swat_pose = 'stand'
         self.vx = 0.0
         self.go_idle(random.uniform(1.0, 2.5), 'sit')
@@ -7098,9 +7121,31 @@ class CatPet:
                 return self.set_state('jump')
         self.go_sleep()
 
+    STIR_RUB = 2.0                                                # secondes a le frotter avant qu'il remue
+    STIR_LEN = 2.8                                                # il leve la tete, entrouvre les yeux, se rendort
+
     def st_sleep(self, dt):
         ct, u = self.cat, self.u
         self.vx = 0.0
+        deep = getattr(self.life, 'exhausted', False)
+        rub = self.over_cat() and self.cspeed > 150
+        self.rub_t = getattr(self, 'rub_t', 0.0) + dt if rub else max(0.0, getattr(self, 'rub_t', 0.0) - dt * 0.5)
+        stir = getattr(self, 'stir_t', 0.0)
+        if deep and stir <= 0 and self.rub_t > self.STIR_RUB:
+            self.rub_t, stir = 0.0, self.STIR_LEN                 # on le frotte longtemps : il se reveille a moitie
+            self.sound('purr')
+        if stir > 0:
+            stir = max(0.0, stir - dt)
+            k = self.STIR_LEN - stir                              # temps ecoule depuis le debut du demi-reveil
+            up = k < self.STIR_LEN - 0.8
+            ct.set_pose('loaf' if (up and not self.edge_pose) else ('edge_sleep' if self.edge_pose else 'sleep'), 6 if up else 3)
+            ct.eyes = 'open' if 0.5 < k < 1.9 and int(k * 3) % 3 != 2 else 'closed'   # yeux mi-clos, il cligne
+            ct.yawn = clamp((k - 0.7) / 0.3, 0, 1) if 0.7 < k < 1.5 else 0.0
+            self.stir_t = stir
+            if stir <= 0:
+                ct.yawn = 0.0
+            return
+        self.stir_t = 0.0
         ct.set_pose('edge_sleep' if self.edge_pose else 'sleep', 4)
         ct.eyes = 'closed'
         if self.state_t > 6 and random.random() < dt * 0.5:
@@ -7112,7 +7157,9 @@ class CatPet:
             self.zzz.append([hx + 6 * u, hy - 8 * u, 0.0])
             self.sound('purr')
         near = abs(self.cur[0] - ct.x) < 160 * u and abs(self.cur[1] - ct.y) < 160 * u and self.cspeed > 150
-        if near or (self.over_cat() and self.cspeed > 150) or self.state_t > getattr(self, 'sleep_len', 150.0):   # seule la souris tout pres le reveille
+        # epuise (deep) : sommeil profond, la souris ne le reveille pas
+        if ((not deep and (near or (self.over_cat() and self.cspeed > 150)))
+                or self.state_t > getattr(self, 'sleep_len', 150.0)):   # seule la souris tout pres le reveille
             self.set_state('stretch')
 
     def st_stretch(self, dt):
@@ -9198,6 +9245,10 @@ class CatPet:
         self.decide()
 
     BUSY_STATES = ('zoom', 'frenzy', 'fchase', 'dance', 'chase', 'climb', 'climb_go', 'jump', 'bat', 'tailchase')
+    # epuise, il s'endort meme au milieu de ces activites (jeux avec le pointeur compris) ;
+    # pas en l'air, ni dans les bras, ni pendant le repas, le bain, la toilette, la litiere...
+    TIRED_STOP = ('idle', 'walk', 'loaf', 'groom', 'stretch', 'follow', 'chase', 'bat', 'zoom', 'greet', 'tailchase',
+                  'dizzy', 'pet', 'belly', 'swat', 'defend', 'bark', 'beg', 'sniff', 'frenzy', 'butt', 'fchase', 'dance', 'swim')
     PLAY_STATES = ('bat', 'chase', 'stalk', 'zoom', 'fetch', 'tailchase', 'dance', 'frenzy', 'fchase', 'carry')
 
     def say(self, text):
@@ -9225,7 +9276,8 @@ class CatPet:
         L, st = self.life, self.state
         L.hunger = self.hunger
         if st == 'sleep':
-            L.energy = min(1.0, L.energy + L.ENERGY_UP * dt)
+            up = (L.RESTED - L.EXHAUSTED) / L.DEEP_SLEEP if L.exhausted else L.ENERGY_UP   # epuise : 30 min pour recuperer
+            L.energy = min(1.0, L.energy + up * dt)
             if L.energy < 0.9:
                 self.state_t = min(self.state_t, 100.0)          # il dort tant qu'il n'a pas recupere
         else:
@@ -9291,6 +9343,18 @@ class CatPet:
             self.wash_ok = self.now + 45                         # trop sale a son gout : il fait sa toilette
             self.set_state('wash_self')
             st = 'wash_self'
+        if L.energy < L.EXHAUSTED and not L.exhausted:
+            L.exhausted = True                                   # a bout de forces : il doit dormir pour recuperer
+            self.say('Epuise...')
+        elif L.energy >= L.RESTED and L.exhausted:
+            L.exhausted = False
+        if (L.exhausted and st != 'sleep' and st in self.TIRED_STOP and self.cur_plat() is not None
+                and self.now > getattr(self, 'tired_ok', 0.0)):
+            self.tired_ok = self.now + 6                         # (le temps d'aller jusqu'a son coin de sieste)
+            self.auto_sleep_ok = self.now + 120
+            self.swat_pose = 'stand'
+            self.say('Zzz...')
+            return self.start_sleep()                            # meme si on joue avec lui : il s'endort
         nap = L.energy < 0.7 and random.random() < dt * 0.006 * (0.7 - L.energy) / 0.7   # un peu fatigue : petite sieste de temps en temps
         if ((L.energy < 0.12 or nap) and st in ('idle', 'walk', 'loaf', 'groom', 'stretch') and self.now > self.auto_sleep_ok
                 and self.cur_plat() is not None):
@@ -9381,7 +9445,7 @@ class CatPet:
                 ('Age : %s  (%s)' % (L.age_txt(), L.NAMES.get(L.stage(), '')), None),
                 ('Caractere : ' + L.traits_txt(), None),
                 ('G:Faim:%.3f:1' % self.hunger, None),           # pleine et rouge = il a tres faim
-                ('G:Energie:%.3f:0' % L.energy, None),
+                ('G:%s:%.3f:0' % ('Epuise !' if L.exhausted else 'Energie', L.energy), None),
                 ('G:Bonheur:%.3f:0' % L.joy, None),
                 ('G:Sante:%.3f:0' % L.health, None),
                 ('G:Salete:%.3f:1' % (1.0 - L.clean), None),
@@ -11090,7 +11154,9 @@ class OctopusPet(CatPet):
                                 -self.vx * 0.12 + random.uniform(-15, 15), -random.uniform(5, 30), -q * 0.06, 'bubble'])
         self.sound('bloop')
 
-    def reach_cursor(self, n=1):
+    SWAT_ARM = 50.0                                           # longueur de la tentacule qui va toucher le pointeur
+
+    def reach_cursor(self, n=1, arm=34.0):
         """Une (ou deux) tentacules qui vont chercher le pointeur."""
         ct = self.cat
         lx, ly = ct.inv(*self.cur)
@@ -11100,7 +11166,7 @@ class OctopusPet(CatPet):
             rx, ry = roots[i], -3.0
             dx, dy = lx - rx, ly - ry
             dd = math.hypot(dx, dy) or 1.0
-            m = min(dd, 34.0)
+            m = min(dd, arm)
             out[i] = (rx + dx / dd * m, ry + dy / dd * m)
         return out
 
@@ -11293,6 +11359,8 @@ class OctopusPet(CatPet):
                 pose = 'plane'
                 rot = clamp(self.vx / 900.0, -0.45, 0.45)
                 eye = 'happy' if st == 'jump' else None
+        elif st == 'sleep' and getattr(self, 'stir_t', 0.0) > 0.8:  # demi-reveil : il se redresse, puis se rendort
+            pose, off, floor, mood = 'flotte', -13.0, 13.0, 'calme'
         elif st == 'sleep':
             pose, off, floor, mood, mouth = 'dort', -11.0, 11.0, 'calme', 'flat'
         elif st == 'poop_floor':                                 # il pousse... puis il est soulage
@@ -11304,7 +11372,7 @@ class OctopusPet(CatPet):
         elif st == 'pet':                                        # il tient le pointeur avec une tentacule
             reach, mood = self.reach_cursor(1), 'content'
         elif st == 'swat':
-            reach, mouth = self.reach_cursor(2), 'o'
+            reach, mouth = self.reach_cursor(2, self.SWAT_ARM), 'o'
         elif st in ('eat', 'feed'):
             reach, mouth, eye, mood = {2: (-1.5, -6.5), 4: (1.5, -6.5)}, 'munch', 'happy', 'content'
             if st == 'feed' and getattr(self, 'feed_pet', 0.0) > 0.3:      # on le caresse : une tentacule tient le pointeur
@@ -11428,6 +11496,11 @@ class OctopusPet(CatPet):
             self.pet_ok = self.now + 1.0
             self.go_idle(random.uniform(1.0, 2.5))
 
+    def swat_zone(self):
+        """La tentacule (SWAT_ARM unites depuis sa racine, 3 unites sous l'origine) doit pouvoir toucher le pointeur."""
+        lo = CatPet.swat_zone(self)[0] - 1
+        return lo, max(lo + 8, self.SWAT_ARM + 3 - self.cat.off - 2)
+
     def st_swat(self, dt):
         """Pointeur immobile au-dessus de lui : une tentacule monte l'attraper."""
         ct, u = self.cat, self.u
@@ -11443,7 +11516,7 @@ class OctopusPet(CatPet):
             elif d > 70:
                 self.say('Trop loin !')
             return self.go_idle(random.uniform(1.0, 2.5))
-        if d < 36 and t > 0.5 and not self.swat_hit:
+        if d < self.SWAT_ARM + 2 and t > 0.5 and not self.swat_hit:
             self.swat_hit = True
             self.sound('tap')
             self.sparks.append([self.cur[0], self.cur[1], random.uniform(-30, 30), -random.uniform(10, 40), 0.0, 'star'])
