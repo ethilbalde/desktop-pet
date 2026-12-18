@@ -4584,8 +4584,16 @@ class Cat:
             E['feet'] = [(fx * f_, fy * g_) for fx, fy in E['feet']]
         if self.lick_w > 0.01:                               # toilette : la tete plonge vers le flanc et lèche
             E, w_ = self.E, self.lick_w
+            if self.ferret:                                  # furet : le buste se redresse et recule, le corps se courbe en C
+                E['sx'] += (E['hx'] * 0.35 + E['sx'] * 0.65 - E['sx']) * w_
+                E['sy'] += -9.0 * w_
             tx = E['hx'] * 0.6 + E['sx'] * 0.4
             ty = E['sy'] - 5 + 1.6 * math.sin(self.paw_ph * 1.3)
+            reach = math.hypot(E['hdx'] - E['sx'], E['hdy'] - E['sy'])   # le cou ne s'allonge pas : la tete reste a portee de l'epaule
+            dx_, dy_ = tx - E['sx'], ty - E['sy']
+            dd_ = math.hypot(dx_, dy_)
+            if dd_ > reach > 0:                                  # (furet : corps long, le flanc est trop loin)
+                tx, ty = E['sx'] + dx_ * reach / dd_, E['sy'] + dy_ * reach / dd_
             E['hdx'] += (tx - E['hdx']) * w_
             E['hdy'] += (ty - E['hdy']) * w_
         if self.dog and self.P['gait'] > 0.3 and grounded and vx_abs > 3 and self.gal < 0.5:
@@ -4914,6 +4922,21 @@ class Cat:
         # ---- tête (sphère aplatie) : peut se tourner indépendamment du corps
         hx0, hy0 = P['hdx'], P['hdy']
         R = (12.0 if goat else (8.8 if ferret else (12.6 if dog else 12.4))) * (1.12 if cute else 1.0) * (1.0 + 0.3 * self.kid)
+        if ferret and self.lick_w > 0.05:                    # toilette du furet : le cou se courbe de l'epaule jusqu'a la tete
+            nk0 = (P['sx'] + 2.0, P['sy'] - 1.0)
+            nk1 = (hx0, hy0 + 0.35 * R)
+            nkc = (P['sx'] + 5.0, min(P['sy'], hy0) - 3.0)
+            nkp = []
+            for q in range(6):
+                t_ = q / 5.0
+                nkp.append(self.P3((1 - t_) ** 2 * nk0[0] + 2 * (1 - t_) * t_ * nkc[0] + t_ * t_ * nk1[0],
+                                   (1 - t_) ** 2 * nk0[1] + 2 * (1 - t_) * t_ * nkc[1] + t_ * t_ * nk1[1], 0.0))
+            nw0, nw1 = bt * 0.62 * u, R * 0.62 * u
+
+            def neck_f(nkp=nkp, nw0=nw0, nw1=nw1):
+                sticker([('poly', self.capsule2(nkp[q], nkp[q + 1], nw0 + (nw1 - nw0) * q / 5.0, nw0 + (nw1 - nw0) * (q + 1) / 5.0), base, False)
+                         for q in range(5)])
+            items.append((-0.01, neck_f))
         self.hshift = (self.look[0] * 1.5 * u, self.look[1] * 1.2 * u)
         dl = self.hyaw - self.yaw
         if self.roll:                                            # sur le dos : il garde la tete tournee vers nous
@@ -5853,7 +5876,7 @@ class Life:
         return 'Triste' if self.joy > 0.25 else 'Deprime'
 
 
-VERSION = '1.2.8'
+VERSION = '1.2.9'
 GITHUB_REPO = 'ethilbalde/desktop-pet'
 # rapports de bug : formulaire Google (aucun compte necessaire pour l'envoyer)
 BUG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSebwdtxBNK4HIfTGKDCoSChIN5JA2lP_MTZBL5e-3gKLDIH_g/formResponse'
@@ -7843,7 +7866,7 @@ class CatPet:
         for hw, wl, wt, wr, wb in self.windows:
             if self.plat(('win', hw)) is None:                         # pas de place pour se poser en haut : inutile de grimper
                 continue
-            if wr - wl < 250 or wt < t + 70 * u or (only is None and (wt < t + 120 * u or wb < b - 100 * u)) or (only is not None and hw != only):
+            if wr - wl < 250 or wt < t + 4 * u or (only is None and (wt < t + 4 * u or wb < b - 100 * u)) or (only is not None and hw != only):
                 continue
             if wl - 18 * u > l + 10 * u:
                 opts.append((hw, -1))                              # bord gauche
@@ -7883,6 +7906,56 @@ class CatPet:
             self.set_state('climb')
         elif self.edge:
             self.go_idle(0.5)
+
+    HOP_CHANCE = 0.6                                               # part des montees faites en sautant (le reste : escalade)
+    HOP_UP = 150.0                                                 # hauteur d'un saut le long de la fenetre (unites locales)
+
+    def climb_hops(self, dt, c, xw, wd, wt, zoom):
+        """Monte le long du bord de la fenetre par grands sauts : il se ramasse, s'elance (en se decollant un peu
+        du bord), se raccroche plus haut toutes griffes dehors, et recommence jusqu'au rebord."""
+        ct, u = self.cat, self.u
+        top = wt + 34 * u                                          # hauteur ou les pattes avant tiennent le rebord
+        ct.wag = 0.3
+        if c.get('hk') is None:                                    # cramponne : il vise le prochain appui
+            ct.set_pose('stand', 10)
+            ct.climbing = True
+            ct.climb_scr = 0.0
+            ct.climb_ph = 0.5
+            ct.x = xw
+            ct.y = c['yb']
+            ct.spin = -PI / 2
+            if ct.y <= top + 2 * u:                                # deja au rebord : il se hisse
+                self.sub, self.sub_t = 'c', self.now
+                c['x0'], c['y0'] = ct.x, ct.y
+                return
+            wait = 0.16 if zoom else 0.30
+            if getattr(self, 'life', None) is not None and self.life.has('paresseux'):
+                wait *= 1.6
+            if self.now - c['ht'] > wait:
+                y1 = ct.y - self.HOP_UP * u * random.uniform(0.85, 1.1)
+                if y1 - top < 45 * u:                              # le reste est court : un seul saut jusqu'au rebord
+                    y1 = top
+                c['hk'], c['hy0'], c['hy1'] = 0.0, ct.y, max(top, y1)
+                ct.squash = 0.3
+                self.chips(3)
+        else:                                                      # en l'air
+            c['hk'] += dt / (0.30 if zoom else 0.38)
+            k = clamp(c['hk'], 0.0, 1.0)
+            e = 1 - (1 - k) * (1 - k)                              # part vite, ralentit en arrivant (sommet du saut)
+            ct.climbing = False
+            ct.climb_scr = 0.0
+            ct.set_pose('pounce', 16)
+            ct.x = xw - wd * 22 * u * math.sin(PI * k)             # se decolle du bord puis revient s'y accrocher
+            ct.y = c['hy0'] + (c['hy1'] - c['hy0']) * e
+            ct.spin = -PI / 2
+            if k >= 1.0:
+                c['hk'], c['yb'], c['ht'] = None, c['hy1'], self.now
+                ct.x, ct.y = xw, c['hy1']
+                ct.squash = 0.35
+                self.sound('tap')
+                self.chips(5)
+                if not zoom and random.random() < 0.08:
+                    self.say(random.choice(('Hop !', 'Et hop !')))
 
     def st_climb(self, dt):
         """Grimpe a la fenetre comme un chat grimpe a un arbre : s'accroupit, bondit haut sur le bord,
@@ -7929,9 +8002,14 @@ class CatPet:
                 ct.climb_scr = 0.0
                 c['yb'] = ct.y                                     # position du corps au debut du cycle
                 c['slip'] = 0.0
+                # mammiferes : le plus souvent il monte par grands sauts successifs (le poulpe garde ses ventouses)
+                c['hop'] = not isinstance(self, OctopusPet) and random.random() < self.HOP_CHANCE
+                c['hk'], c['ht'] = None, self.now
                 ct.squash = 0.35
                 self.sound('tap')
                 self.chips(5)
+        elif self.sub == 'b' and c.get('hop'):                     # montee par grands sauts, cramponne entre deux
+            self.climb_hops(dt, c, xw, wd, wt, zoom)
         elif self.sub == 'b':                                      # montee par bonds
             ct.set_pose('stand', 10)
             ct.climbing = True
@@ -8938,6 +9016,7 @@ class CatPet:
             ('Style mignon : ' + ('oui' if self.cute else 'non'), 'cute'),
             ('Dormir', 'sleep'),
             ('Toilette', 'groom'),
+            ('Grande toilette', 'washself'),
             ('S etirer', 'stretch'),
             ('Course folle', 'zoom'),
             ('Grimper a une fenetre', 'climb'),
@@ -9051,12 +9130,17 @@ class CatPet:
             self.start_sleep()
         elif act == 'groom':
             self.set_state('groom')
+        elif act == 'washself':                                     # grande toilette a la demande (patte puis flanc)
+            if self.cur_plat() is not None:
+                self.wash_ok = self.now + 45
+                self.set_state('wash_self')
         elif act == 'stretch':
             self.set_state('stretch')
         elif act == 'zoom':
             self.start_zoom()
         elif act == 'climb':
-            self.start_climb()
+            if not self.start_climb():
+                self.say('Trop haut...')
         elif act == 'scratch':
             self.start_scratch()
         elif act == 'rim':
@@ -9673,7 +9757,7 @@ class CatPet:
 
 
 ACTION_ACTS = {'sleep', 'groom', 'stretch', 'zoom', 'climb', 'scratch', 'rim', 'bark', 'beg', 'dig', 'sniff', 'butt', 'walkout',
-               'frenzy', 'mad', 'fchase', 'dance', 'show', 'dangle', 'hide', 'wash', 'color', 'swim', 'ink', 'sweep'}
+               'frenzy', 'mad', 'fchase', 'dance', 'show', 'dangle', 'hide', 'wash', 'washself', 'color', 'swim', 'ink', 'sweep'}
 OUT_ACTS = {'box', 'ball'}
 ANIMAL_ACTS = {'race', 'coat', 'cute', 'buddy', 'ambient', 'species', 'comp', 'dew', 'reset', 'load'}
 SETTING_ACTS = {'size+', 'size-', 'sound', 'vol+', 'vol-', 'pause', 'quit', 'monitor', 'update', 'quality', 'launcher', 'autostart'}
@@ -9825,6 +9909,8 @@ class DogPet(CatPet):
         if random.random() < 0.05:
             return self.start_tailchase()
         if random.random() < 0.06 and self.start_rim():
+            return
+        if ct.pkey == ('ground', 0) and random.random() < 0.05 and self.start_climb():   # monte a une fenetre (par sauts)
             return
         if (self.hunger > 0.5 or random.random() < 0.6) and self.prey_list() and self.start_hunt():
             return
@@ -10094,6 +10180,7 @@ class DogPet(CatPet):
             ('Creuser', 'dig'),
             ('Renifler', 'sniff'),
             ('Se cacher derriere la fenetre', 'rim'),
+            ('Grimper a une fenetre', 'climb'),
             ('Jouer a la balle', 'ball'),
             ('Course folle', 'zoom'),
             ('Donner a manger (gamelle)', 'feed'),
@@ -10191,6 +10278,8 @@ class GoatPet(DogPet):
         if random.random() < 0.08 and self.start_follow():
             return
         if random.random() < 0.07 and self.start_rim():
+            return
+        if ct.pkey == ('ground', 0) and random.random() < 0.05 and self.start_climb():   # monte a une fenetre (par sauts)
             return
         if random.random() < 0.08 and self.start_butt():
             return
@@ -10360,6 +10449,7 @@ class GoatPet(DogPet):
             ('Piquer une colere', 'mad'),
             ('Renifler', 'sniff'),
             ('Se cacher derriere la fenetre', 'rim'),
+            ('Grimper a une fenetre', 'climb'),
             ('Jouer a la balle', 'ball'),
             ('Course folle', 'zoom'),
             ('Donner a manger (gamelle)', 'feed'),
@@ -10471,6 +10561,8 @@ class FerretPet(DogPet):
         if near and self.cspeed < 40 and abs(self.cur[0] - ct.x) < 500 * k and random.random() < 0.15:
             return self.set_state('dance')
         if random.random() < 0.05 and self.start_rim():
+            return
+        if ct.pkey == ('ground', 0) and random.random() < 0.05 and self.start_climb():   # monte a une fenetre (par sauts)
             return
         if (self.hunger > 0.5 or random.random() < 0.5) and self.prey_list() and self.start_hunt():
             return
@@ -10624,10 +10716,12 @@ class FerretPet(DogPet):
             ('Chasser le curseur', 'fchase'),
             ('Danse de guerre', 'dance'),
             ('Dooker', 'bark'),
+            ('Grande toilette', 'washself'),
             ('Se dresser', 'beg'),
             ('Creuser', 'dig'),
             ('Renifler', 'sniff'),
             ('Se cacher derriere la fenetre', 'rim'),
+            ('Grimper a une fenetre', 'climb'),
             ('Jouer a la balle', 'ball'),
             ('Course folle', 'zoom'),
             ('Donner a manger (gamelle)', 'feed'),
@@ -12422,7 +12516,7 @@ MENU_ICONS = {
     'update': ('\u21bb', '#6bcf7f'), 'bug': ('\u26a0', '#f0c24a'), 'monitor': ('\u25ad', '#c9b8ff'), 'quality': ('\u25d0', '#c9b8ff'),
     'launcher': ('\u2630', '#c9b8ff'), 'autostart': ('\u25b6', '#c9b8ff'), 'cute': ('\u2665', '#ff9de0'), 'buddy': ('\u2665', '#ff9de0'),
     'ambient': ('\u2726', '#9fe08a'), 'species': ('\u25c6', '#c9b8ff'), 'comp': ('\u2665', '#ff9de0'), 'dew': ('\u2022', '#7ec8f0'),
-    'color': ('\u25d0', '#ff9de0'), 'hide': ('\u25cc', '#b9b2c2'), 'wash': ('\u2248', '#7ec8f0'), 'boss': ('\u25c9', '#ee5a5a'),
+    'color': ('\u25d0', '#ff9de0'), 'hide': ('\u25cc', '#b9b2c2'), 'wash': ('\u2248', '#7ec8f0'), 'washself': ('\u2248', '#7ec8f0'), 'boss': ('\u25c9', '#ee5a5a'),
     'privacy': ('\u2139', '#7ec8f0'), 'kofi': ('\u2615', '#f2c230'),
 }
 
@@ -12788,9 +12882,92 @@ def main():
                 shot_done.add(name)
                 print('etape', name)
 
+        mt = {'i': -1, 't0': 0.0, 'acts': None, 'seen': set(), 'fails': [], 'end': False, 'h': None, 'pass': 0}
+
+        def mammal_script(n):
+            """test d'un mammifere (--animal chat/chien/...) : l'oeuf eclot, puis bebe et adulte :
+            curseur immobile, qui tourne, qui secoue, loin, puis chaque action lancee une par une ; a la fin, bilan"""
+            import inspect
+            c = ((l + r) / 2, (t + b) / 2)
+            if mt['end']:
+                return c
+            if pet.life.egg_t is not None:                       # l'oeuf : il doit eclore tout seul
+                if n > 200:
+                    mt['fails'].append(('oeuf', "n'eclot pas"))
+                    pet.life.egg_t = 0.01
+                return c
+            if mt['h'] is None:
+                mt['h'] = n
+                print('eclosion a %.0fs, stade %s' % (n, pet.life.stage()))
+            mt['seen'].add(pet.state)
+            m = n - mt['h']
+            if m < 30:
+                return c
+            if m < 60:
+                return (c[0] + 250 * math.cos(n * 2.0), c[1] + 150 * math.sin(n * 2.0))
+            if m < 66:
+                return (c[0] + 300 * math.sin(n * 25), c[1])
+            if m < 100:
+                return (l + 40.0, t + 40.0)
+            if mt['acts'] is None:
+                acts = []
+                for nm in sorted(dir(pet)):
+                    f = getattr(pet, nm, None)
+                    if not nm.startswith(('start_', 'place_', 'give_')) or not callable(f):
+                        continue
+                    try:
+                        ps = inspect.signature(f).parameters.values()
+                    except Exception:
+                        continue
+                    if all(q.default is not inspect.Parameter.empty or q.kind in (q.VAR_POSITIONAL, q.VAR_KEYWORD) for q in ps):
+                        acts.append(nm)
+                mt['acts'], mt['t0'] = acts, n
+                print('actions a tester (%s):' % pet.life.stage(), ' '.join(acts))
+            if n - mt['t0'] >= 8.0 or mt['i'] < 0:
+                mt['i'] += 1
+                mt['t0'] = n
+                if mt['i'] >= len(mt['acts']):
+                    if mt['pass'] == 0:                          # deuxieme tour : le meme animal adulte
+                        mt['pass'], mt['i'], mt['acts'] = 1, -1, None
+                        pet.life.born = time.time() - 5 * 86400
+                        pet.apply_growth()
+                        mt['h'] = n
+                        print('--- passage en adulte, stade', pet.life.stage())
+                        return c
+                    mt['end'] = True
+                    print('etats vus:', ' '.join(sorted(mt['seen'])))
+                    for nm, e in mt['fails']:
+                        print('ACTION EN ERREUR:', nm, '->', e)
+                    ok = not mt['fails'] and errs['n'] == 0
+                    print('FIN TEST %s, %s, erreurs pendant la vie: %d' % ('OK' if ok else 'ECHEC', pet.animal, errs['n']))
+                    root.after(10, root.destroy)
+                    return c
+                nm = mt['acts'][mt['i']]
+                print('action', nm, '(etat avant: %s)' % pet.state)
+                try:                                       # comme dans le vrai jeu : la gamelle, le carton, le copain d'abord
+                    if nm == 'start_feed' and getattr(pet, 'bowl', 1) is None:
+                        pet.place_bowl()
+                    elif nm == 'start_box' and getattr(pet, 'box_obj', 1) is None:
+                        pet.place_box()
+                    elif nm == 'start_social' and getattr(pet, 'buddy', 1) is None and hasattr(pet, 'ensure_buddy'):
+                        pet.buddy_on = True
+                        pet.ensure_buddy()
+                        if pet.buddy is None:
+                            print('  (pas de copain pour cet animal, action sautee)')
+                            mt['t0'] = n - 8.0
+                            return c
+                    getattr(pet, nm)()
+                except Exception as e:
+                    import traceback
+                    traceback.print_exc()
+                    mt['fails'].append((nm + ' (' + pet.life.stage() + ')', '%s: %s' % (type(e).__name__, e)))
+            return c
+
         def scripted():
             ph = cursor['phase']
             n = pet.now
+            if getattr(pet, 'animal', 'spider') in MAMMALS:
+                return mammal_script(n)
             if regtest:
                 if ph == 0 and n > 1.0:
                     cursor['phase'] = 1
@@ -13270,7 +13447,7 @@ def main():
     if pet.comp_on:
         pet.ensure_comp()
     animal0 = opt('--animal', str(cfg.get('animal', 'spider')))
-    if animal0 in MAMMALS and not selftest:
+    if animal0 in MAMMALS and (not selftest or '--animal' in argv):     # selftest : --animal choisit l'animal teste
         switch_animal(animal0)
     if '--switchtest' in argv:                                   # test : bascule araignée -> chat -> araignée
         def _rep(tag):
@@ -13291,6 +13468,8 @@ def main():
     def log_error():
         import traceback
         errs['n'] += 1
+        if selftest:
+            print('ERREUR [%s]' % getattr(pet, 'animal', '?'), traceback.format_exc())
         try:
             if os.path.exists(err_path) and os.path.getsize(err_path) > 200000:
                 os.remove(err_path)
