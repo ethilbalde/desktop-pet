@@ -10621,7 +10621,7 @@ class GoatPet(DogPet):
 
 class RabbitPet(DogPet):
     """Lapin : il saute au lieu de marcher, tape du pied, creuse, grignote des carottes et fait des binkies."""
-    UK = 1.3
+    UK = 0.9                                                  # plus petit que le chat (UK 1.45)
     LOOK_STATES = DogPet.LOOK_STATES
     FEED_PET = 'butt'                                            # les fesses se levent quand on le caresse en mangeant
     POTTY = 'pellets'                                            # petites crottes la ou il est : a ramasser
@@ -12360,7 +12360,7 @@ class Chooser:
                     ct.update(0.04, 0, True)
                 self.model = ct
             else:
-                u = {'dog': 1.35, 'goat': 1.4, 'ferret': 1.45, 'rabbit': 1.3}.get(self.kind, 1.6)
+                u = {'dog': 1.35, 'goat': 1.4, 'ferret': 1.45, 'rabbit': 0.95}.get(self.kind, 1.6)
                 ct = Cat(150, 196, u, self.coats[self.kind])
                 ct.dir = 1
                 ct.view, ct.hlook = '3q', True
