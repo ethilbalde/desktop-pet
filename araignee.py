@@ -4921,14 +4921,14 @@ class Cat:
                 lc, pc = (dim(legc), dim(pawc)) if far else (legc, pawc)
                 w0, w1 = (3.8 if goat else 3.5) * u * lk, (2.8 if goat else 3.0) * u * lk
                 if rabbit:                                       # pattes avant droites et fines, cuisse arriere large
-                    w0, w1 = ((2.9, 2.3) if li < 2 else (5.6, 3.0))[0] * u, ((2.9, 2.3) if li < 2 else (5.6, 3.0))[1] * u
+                    w0, w1 = ((2.9, 2.3) if li < 2 else (4.6, 2.8))[0] * u, ((2.9, 2.3) if li < 2 else (4.6, 2.8))[1] * u
                 if pk is None:
                     legs = [('poly', self.capsule2(ph, pf, w0, w1), lc, False)]
                 else:
                     wm = (w0 + w1) / 2
                     legs = [('poly', self.capsule2(ph, pk, w0, wm), lc, False), ('poly', self.capsule2(pk, pf, wm, w1), lc, False)]
                 if rabbit and li >= 2:                           # cuisse : meme silhouette que la patte (pas de contour entre les deux)
-                    legs = [('poly', self.ell3((hip[0] + 1.5, hip[1] - 3.5, zz), ((10.6, 0, 0), (0, 10.6, 0), (0, 0, 5.2)), 24), lc, False)] + legs
+                    legs = [('poly', self.ell3((hip[0] + 1.5, hip[1] - 3.5, zz), ((8.4, 0, 0), (0, 8.4, 0), (0, 0, 4.6)), 24), lc, False)] + legs
                 sticker(legs + [
                          ('poly', (self.ell3((foot[0] + 1.0, foot[1] - 2.0, zz), ((3.6, 0, 0), (0, 3.0, 0), (0, 0, 3.3)), 16) if goat else
                                    (self.ell3((foot[0] + (4.2 if li >= 2 else 1.6), foot[1] - 1.4, zz), (((9.0 if li >= 2 else 4.0), 0, 0), (0, 2.8, 0), (0, 0, 3.2)), 16) if rabbit else
