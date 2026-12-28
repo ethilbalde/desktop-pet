@@ -4916,7 +4916,7 @@ class Cat:
         def tail_f():
             shapes = []
             for i in range(7):
-                wd = max(3, int(((((5.0 - i * 0.35) if goat else ((4.4 - i * 0.38) if ferret else ((9.0 - i * 0.55) if rabbit else (6.4 - i * 0.5)))) if dog else (5.0 - i * 0.38)) + self.puff * 3) * u))
+                wd = max(3, int(((((5.0 - i * 0.35) if goat else ((4.4 - i * 0.38) if ferret else ((7.0 - i * 0.45) if rabbit else (6.4 - i * 0.5)))) if dog else (5.0 - i * 0.38)) + self.puff * 3) * u))
                 col = dark if (co['pat'] == 'tabby' and i % 2 == 1) else tail_col
                 if dog and co['pat'] == 'saddle' and i >= 5:
                     col = '#ffffff'
@@ -4949,7 +4949,7 @@ class Cat:
                                  fill=co['belly'], outline='')
             if rabbit and co.get('haunch'):                      # cuisse : grosse ellipse sur la hanche
                 c.create_polygon(self.ell3((P['hx'] + 2.0, P['hy'] + 4.5, 0.0), ((11.0, 0, 0), (0, 11.5, 0), (0, 0, rz + 1.0)), 24),
-                                 fill=co['haunch'], outline=ol, width=max(1, int(1.0 * u)))
+                                 fill=co['base'], outline=ol, width=max(1, int(1.0 * u)))
             if co['pat'] == 'tabby':                             # rayures qui font le tour du dos
                 for q in range(4):
                     tt = -0.6 + q * 0.4
@@ -4995,7 +4995,7 @@ class Cat:
 
         # ---- tête (sphère aplatie) : peut se tourner indépendamment du corps
         hx0, hy0 = P['hdx'], P['hdy']
-        R = (12.0 if goat else (8.8 if ferret else (11.8 if rabbit else (12.6 if dog else 12.4)))) * (1.12 if cute else 1.0) * (1.0 + 0.3 * self.kid)
+        R = (12.0 if goat else (8.8 if ferret else (11.0 if rabbit else (12.6 if dog else 12.4)))) * (1.12 if cute else 1.0) * (1.0 + 0.3 * self.kid)
         if ferret and self.lick_w > 0.05:                    # toilette du furet : le cou se courbe de l'epaule jusqu'a la tete
             nk0 = (P['sx'] + 2.0, P['sy'] - 1.0)
             nk1 = (hx0, hy0 + 0.35 * R)
@@ -5198,7 +5198,7 @@ class Cat:
                 t = (-0.35 - 0.3 * eb, sd_ * 1.45, 1.35 - 0.5 * eb + 0.15 * fl)
             else:
                 b = (-0.10, sd_ * 0.46, -0.84)
-                t = (-0.30 - 0.9 * eb, sd_ * (0.62 + 0.75 * eb), -(2.75 - 0.9 * eb + 0.25 * fl))
+                t = (-0.30 - 0.9 * eb, sd_ * (1.0 + 0.5 * eb), -(2.75 - 0.9 * eb + 0.25 * fl))
             wd = 0.34
 
             def side(k):
@@ -5318,7 +5318,7 @@ class Cat:
                 elif co['pat'] == 'calico':
                     c.create_polygon(self.ell3(surf(-0.8, -0.45), ((l_[0] * R * 0.42, 0, l_[2] * R * 0.42), (0, R * 0.34, 0), (f_[0] * 2, 0, f_[2] * 2)), 14, True), fill=co['p1'], outline='')
                 # yeux
-                er = (3.5 if ferret else (4.8 if rabbit else (4.4 if dog else 4.7))) * (1.2 if cute else 1.0) * (1.0 + 0.3 * self.kid)
+                er = (3.5 if ferret else (4.0 if rabbit else (4.4 if dog else 4.7))) * (1.2 if cute else 1.0) * (1.0 + 0.3 * self.kid)
                 mode = self.expr if self.expr else (self.eyes if self.blink <= 0 else 'closed')
                 er0 = er
                 for sd_ in (-1, 1):
