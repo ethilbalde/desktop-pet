@@ -179,6 +179,9 @@ class Sound:
         # --- furet
         'dook': (880, 720, 0.05, 'tone', 0.38, 'pluck', dict(h=((1, 1), (2, 0.15)), pulses=3, gap=0.05, notes=(1, 1.06, 1.12), k=3)),
         'dook_s': (800, 720, 0.045, 'tone', 0.22, 'pluck', dict(pulses=2, gap=0.06, k=3)),
+        # --- lapin
+        'thump': (150, 70, 0.10, 'tone', 0.40, 'pluck', dict(pulses=2, gap=0.09, k=3)),                  # « toc toc » : il tape du pied
+        'squeak': (900, 760, 0.05, 'tone', 0.18, 'pluck', dict(pulses=2, gap=0.07, k=3)),
         # --- poulpe
         'bloop': (300, 560, 0.10, 'tone', 0.36, 'pluck', dict(h=((1, 1), (2, 0.15)), arc=True, k=4)),      # « bloup ! » (jet)
         'blub': (420, 520, 0.05, 'tone', 0.22, 'pluck', dict(pulses=3, gap=0.04, notes=(1, 1.19, 1.41), k=4)),   # « blub blub »
@@ -189,7 +192,7 @@ class Sound:
     # un meme son ne revient pas avant ce delai (secondes) : rien ne tourne en boucle ni ne devient agacant
     COOLDOWN = {'tap': 0.4, 'pop': 0.4, 'ding': 0.8, 'clink': 1.0, 'boing': 2.0, 'buzz': 6.0, 'chirp': 4.0, 'crunch': 1.5,
                 'hiss': 3.0, 'meow': 8.0, 'purr': 5.0, 'snore': 7.0, 'woof': 7.0, 'pant': 5.0, 'bleat': 9.0, 'bleat_s': 6.0,
-                'dook': 7.0, 'dook_s': 5.0, 'bloop': 2.5, 'blub': 4.0, 'whine': 6.0, 'scoop': 0.3}
+                'dook': 7.0, 'dook_s': 5.0, 'thump': 5.0, 'squeak': 5.0, 'bloop': 2.5, 'blub': 4.0, 'whine': 6.0, 'scoop': 0.3}
     RANGE_DB = 36.0                       # 100 % -> 10 % = -32 dB environ
 
     def __init__(self):
@@ -491,8 +494,8 @@ CUTE_PAL = {
 }
 
 
-ANIMALS = {'spider': 'Araignee', 'cat': 'Chat', 'dog': 'Chien', 'goat': 'Chevre naine', 'ferret': 'Furet', 'octopus': 'Poulpe'}
-ANIMALS_READY = {'spider', 'cat', 'dog', 'goat', 'ferret', 'octopus'}                # les autres sont affichés mais grisés tant qu'ils ne sont pas faits
+ANIMALS = {'spider': 'Araignee', 'cat': 'Chat', 'dog': 'Chien', 'goat': 'Chevre naine', 'ferret': 'Furet', 'rabbit': 'Lapin', 'octopus': 'Poulpe'}
+ANIMALS_READY = {'spider', 'cat', 'dog', 'goat', 'ferret', 'rabbit', 'octopus'}                # les autres sont affichés mais grisés tant qu'ils ne sont pas faits
 
 
 def next_species(sp_name):
@@ -4191,6 +4194,29 @@ FERRET_COATS = {
                   mask=None, tail='#f6efe6', nose='#f09aa8', ol='#9a8a7e', eye='#140c0a', pat=None, inner='#ffb3c1', socks=False),
 }
 FERRET_ORDER = list(FERRET_COATS)
+RABBIT_COATS = {
+    'lap_gris': dict(name='Gris sauvage', base='#9a8468', dark='#5e4a34', head='#a58e70', ear='#8a7458', belly='#e8dcc8', paw='#6e5a42', muzzle='#e8dcc8',
+                 mask=None, tail='#fbf8f2', nose='#d98c96', ol='#3e2e1e', eye='#2a1a10', pat=None, inner='#f2b4bc', socks=False),
+    'lap_blanc': dict(name='Blanc', base='#fbf8f2', dark='#e2d8cc', head='#ffffff', ear='#f6efe6', belly='#ffffff', paw='#f0e8de', muzzle='#ffffff',
+                  mask=None, tail='#ffffff', nose='#f09aa8', ol='#a09488', eye='#c4384c', pat=None, inner='#ffb3c1', socks=False),
+    'lap_noir': dict(name='Noir', base='#2e2a2c', dark='#161214', head='#3a3436', ear='#262224', belly='#4a4446', paw='#161214', muzzle='#5a5456',
+                 mask=None, tail='#3a3436', nose='#7a5a5e', ol='#0a0808', eye='#140c0a', pat=None, inner='#d9929c', socks=False),
+    'lap_fauve': dict(name='Fauve', base='#d98a42', dark='#9a5420', head='#e09850', ear='#c87a36', belly='#f6dcb4', paw='#b8682c', muzzle='#f6e4c4',
+                  mask=None, tail='#fbf3e6', nose='#d98c96', ol='#5a3010', eye='#3a2010', pat=None, inner='#ffb3c1', socks=False),
+    'lap_chocolat': dict(name='Chocolat', base='#6a4630', dark='#3e2818', head='#7a5440', ear='#5a3a26', belly='#a07c5c', paw='#4a301e', muzzle='#b8946e',
+                     mask=None, tail='#e8dccc', nose='#b8707a', ol='#22140a', eye='#2a1410', pat=None, inner='#e8aab4', socks=False),
+    'lap_belier': dict(name='Belier gris (oreilles tombantes)', base='#b8b4b0', dark='#6a6664', head='#c4c0bc', ear='#9a9692', belly='#ece8e4', paw='#8a8684', muzzle='#ece8e4',
+                   mask=None, tail='#f4f0ec', nose='#d9929c', ol='#3a3634', eye='#2a1a10', pat=None, inner='#f2b4bc', socks=False, lop=True),
+    'lap_belier_creme': dict(name='Belier creme (oreilles tombantes)', base='#ecd6aa', dark='#bc9c68', head='#f2e0ba', ear='#dcc190', belly='#fbf1da', paw='#cdb080', muzzle='#fbf1da',
+                         mask=None, tail='#fffaf0', nose='#e49aa2', ol='#6a5230', eye='#3a2418', pat=None, inner='#ffb3c1', socks=False, lop=True),
+    'lap_nain_pie': dict(name='Nain noir et blanc', base='#fbf8f2', dark='#2e2a2c', head='#2e2a2c', ear='#2e2a2c', belly='#ffffff', paw='#fbf8f2', muzzle='#ffffff',
+                     mask=None, tail='#ffffff', nose='#f09aa8', ol='#3a3436', eye='#2a1a10', pat=None, inner='#d9929c', socks=False),
+    'lap_bleu': dict(name='Gris bleu', base='#8a94a4', dark='#4e5664', head='#98a2b0', ear='#7a8494', belly='#d0d6de', paw='#5e6674', muzzle='#d0d6de',
+                 mask=None, tail='#e8ecf0', nose='#c4909a', ol='#2e3440', eye='#2a1a10', pat=None, inner='#e0aab4', socks=False),
+    'lap_lilas': dict(name='Lilas (beige rose)', base='#c4b0a8', dark='#8a766e', head='#d0beb6', ear='#b4a098', belly='#ece2dc', paw='#a08c84', muzzle='#ece2dc',
+                  mask=None, tail='#f6f0ec', nose='#dca0aa', ol='#5a4a44', eye='#5a3a30', pat=None, inner='#f2bcc4', socks=False),
+}
+RABBIT_ORDER = list(RABBIT_COATS)
 
 # poses (unités u, y vers le haut = négatif) : épaule, hanche, tête, queue, corps, cambrure, pas, pieds fixes
 POSES = {
@@ -4295,6 +4321,37 @@ for _k, _v in DOG_POSES.items():
     _d['ta'] = 2.9
     _d['curl'] = 0.0
     FERRET_POSES[_k] = _d
+# lapin : meme squelette que le chien, mais court, ramasse, arriere-train haut, tete ronde et queue pompon
+def _rabbit_poses():
+    P = {}
+    for k, v in DOG_POSES.items():
+        if k in ('rim_hide', 'rim_peek', 'hang', 'scratch'):
+            P[k] = v
+            continue
+        d = dict(v)
+        d['sx'] = v['sx'] * 0.78
+        d['hx'] = v['hx'] * 0.8
+        d['hdx'] = v['hdx'] * 0.8 + 1
+        d['sy'] = v['sy'] * 0.82
+        d['hy'] = v['hy'] * 1.12
+        d['hdy'] = v['hdy'] * 0.86
+        d['bt'] = v['bt'] * 1.04
+        d['feet'] = tuple((fx * 0.8, fy) for fx, fy in v['feet'])
+        d['ta'] = 2.9
+        d['curl'] = 0.0
+        d['amp'] = v['amp'] * 0.5
+        P[k] = d
+    st = P['stand']
+    P['stand'] = dict(st, sy=-16, hy=-25, hdy=-28, hdx=16)                 # dos arrondi, derriere haut
+    P['sit'] = dict(P['sit'], sy=-25, hy=-14, hdx=7, hdy=-40)             # assis bien droit
+    P['sniff'] = dict(P['stand'], hdx=22, hdy=-20, sx=9, sy=-15)
+    P['beg'] = dict(P['beg'], sy=-31, hdy=-47, hdx=5)                      # debout sur les pattes arriere
+    return P
+
+
+RABBIT_POSES = _rabbit_poses()
+
+
 def _belly(st, kick=0.0):
     """Pose sur le dos, decrite a l'endroit : corps bas, tete au niveau du corps, pattes courtes repliees
     (une fois l'animal retourne, elles pointent vers le ciel). kick : pattes qui pedalent."""
@@ -4311,17 +4368,17 @@ FERRET_POSES['war'] = dict(sx=14, sy=-11, hx=-14, hy=-10, hdx=25, hdy=-10, ta=-2
                            gait=0.0, feet=((12, 0), (9, 0), (-15, 0), (-17, 0)))
 
 
-for _P in (POSES, DOG_POSES, GOAT_POSES, FERRET_POSES):
+for _P in (POSES, DOG_POSES, GOAT_POSES, FERRET_POSES, RABBIT_POSES):
     _P['belly'] = _belly(_P['stand'])
     _P['belly2'] = _belly(_P['stand'], 1.0)
-for _P, _ta in ((POSES, -2.0), (DOG_POSES, -2.1), (GOAT_POSES, -1.5), (FERRET_POSES, -2.0)):
+for _P, _ta in ((POSES, -2.0), (DOG_POSES, -2.1), (GOAT_POSES, -1.5), (FERRET_POSES, -2.0), (RABBIT_POSES, 2.6)):
     _s = _P['sit']                                   # besoins : accroupi, arriere-train bas, queue levee
     _P['potty'] = dict(_s, sy=_s['sy'] * 0.8, hy=_s['hy'] * 0.7, hdy=_s['hdy'] * 0.82, ta=_ta, curl=0.05, amp=0.04)
 for _k in ('belly', 'belly2'):                       # chevre : tete un peu relevee (les cornes ne rentrent pas dans le sol)
     GOAT_POSES[_k] = dict(GOAT_POSES[_k], hdy=GOAT_POSES[_k]['sy'] + 8, ta=-1.85)
-for _P, _yk in ((POSES, 1.0), (DOG_POSES, 1.0), (GOAT_POSES, 1.0), (FERRET_POSES, 0.95)):
+for _P, _yk in ((POSES, 1.0), (DOG_POSES, 1.0), (GOAT_POSES, 1.0), (FERRET_POSES, 0.95), (RABBIT_POSES, 1.0)):
     _e = _P['eat_low']                               # caresse pendant le repas : l'arriere-train monte sous la main, la queue se dresse
-    _P['eat_butt'] = dict(_e, hy=_e['hy'] - 9 * _yk, ta=(-1.7 if _P is not FERRET_POSES else -2.2), curl=0.25, amp=0.18,
+    _P['eat_butt'] = dict(_e, hy=_e['hy'] - 9 * _yk, ta=(-1.7 if _P not in (FERRET_POSES, RABBIT_POSES) else (-2.2 if _P is FERRET_POSES else 2.6)), curl=0.25, amp=0.18,
                           feet=(_e['feet'][0], _e['feet'][1], (_e['feet'][2][0] - 2 * _yk, 0), (_e['feet'][3][0] - 2 * _yk, 0)))
 _e = GOAT_POSES['eat_low']                           # chevre derangee pendant le repas : ruade des pattes arriere
 GOAT_POSES['eat_kick'] = dict(_e, hy=_e['hy'] - 4, feet=(_e['feet'][0], _e['feet'][1], (_e['feet'][2][0] - 13, -11), (_e['feet'][3][0] - 9, -8)))
@@ -4400,8 +4457,9 @@ class Cat:
         self.gph = 0.0            # phase du galop
         self.goat = coat in GOAT_COATS
         self.ferret = coat in FERRET_COATS
-        self.dog = coat in DOG_COATS or self.goat or self.ferret
-        self.poses = GOAT_POSES if self.goat else (FERRET_POSES if self.ferret else (DOG_POSES if self.dog else POSES))
+        self.rabbit = coat in RABBIT_COATS
+        self.dog = coat in DOG_COATS or self.goat or self.ferret or self.rabbit
+        self.poses = GOAT_POSES if self.goat else (FERRET_POSES if self.ferret else (RABBIT_POSES if self.rabbit else (DOG_POSES if self.dog else POSES)))
         self.tng = 0.0            # langue pendante (chien)
         self.digging = False
         self.dig_w = 0.0
@@ -4781,11 +4839,12 @@ class Cat:
     def draw(self, c, angry=False):
         u = self.u
         P = self.E
-        co = DOG_COATS.get(self.coat) or GOAT_COATS.get(self.coat) or FERRET_COATS.get(self.coat) or COATS[self.coat]
+        co = DOG_COATS.get(self.coat) or GOAT_COATS.get(self.coat) or FERRET_COATS.get(self.coat) or RABBIT_COATS.get(self.coat) or COATS[self.coat]
         dog = self.dog
         goat = self.goat
         ferret = self.ferret
-        lk = 1.0 if goat else (0.68 if ferret else (1.12 if dog else 1.0))
+        rabbit = self.rabbit
+        lk = 1.0 if goat else (0.68 if ferret else (0.9 if rabbit else (1.12 if dog else 1.0)))
         base, dark, ol = co['base'], co['dark'], co['ol']
         if self.kid > 0.01:
             base = mix(base, '#ffffff', 0.22 * self.kid)           # pelage de bebe plus clair, duveteux
@@ -4837,13 +4896,13 @@ class Cat:
             items.append((dep, f))
 
         # ---- queue (fine, effilée) : balaie aussi sur le côté
-        tx0, ty0 = (P['hx'] - 8, P['hy'] - 8) if goat else (P['hx'] - 6, P['hy'] - 2)
+        tx0, ty0 = (P['hx'] - 8, P['hy'] - 8) if goat else ((P['hx'] - 3, P['hy'] - 4) if rabbit else (P['hx'] - 6, P['hy'] - 2))
         sw = 0.25 + self.wag * 1.2 + self.puff * 0.2
         tp3 = [(tx0, ty0, 0.0)]
         for i in range(7):
             a = self.tail[i]
             zq = math.sin(self.tp * 1.3 - i * 0.7) * sw * (0.4 + i * 0.35) * 2.4
-            tp3.append((tp3[-1][0] + math.cos(a) * (1.5 if goat else (3.4 if ferret else 5.4)) * (1 - 0.3 * self.kid), tp3[-1][1] + math.sin(a) * (1.5 if goat else (3.4 if ferret else 5.4)) * (1 - 0.3 * self.kid), zq))
+            tp3.append((tp3[-1][0] + math.cos(a) * (1.5 if goat else (3.4 if ferret else (1.1 if rabbit else 5.4))) * (1 - 0.3 * self.kid), tp3[-1][1] + math.sin(a) * (1.5 if goat else (3.4 if ferret else (1.1 if rabbit else 5.4))) * (1 - 0.3 * self.kid), zq))
         tp2 = [self.P3(*q) for q in tp3]
         tail_col = dark if co['pat'] == 'points' else base
         if co.get('tail'):
@@ -4852,7 +4911,7 @@ class Cat:
         def tail_f():
             shapes = []
             for i in range(7):
-                wd = max(3, int(((((5.0 - i * 0.35) if goat else ((4.4 - i * 0.38) if ferret else (6.4 - i * 0.5))) if dog else (5.0 - i * 0.38)) + self.puff * 3) * u))
+                wd = max(3, int(((((5.0 - i * 0.35) if goat else ((4.4 - i * 0.38) if ferret else ((9.0 - i * 0.55) if rabbit else (6.4 - i * 0.5)))) if dog else (5.0 - i * 0.38)) + self.puff * 3) * u))
                 col = dark if (co['pat'] == 'tabby' and i % 2 == 1) else tail_col
                 if dog and co['pat'] == 'saddle' and i >= 5:
                     col = '#ffffff'
@@ -4863,9 +4922,9 @@ class Cat:
         # ---- corps
         mx, my = (P['sx'] + P['hx']) / 2, (P['sy'] + P['hy']) / 2 - P['arc']
         ang = math.atan2(P['sy'] - P['hy'], P['sx'] - P['hx'])
-        ln = math.hypot(P['sx'] - P['hx'], P['sy'] - P['hy']) / 2 * P['bl'] + (9.8 if goat else (9.5 if ferret else (10.5 if dog else 9.0)))
-        bt = (11.2 if goat else 10.4) * P['bt'] * (1.0 + 0.15 * self.kid)
-        rz = (9.4 if goat else 8.6) * P['bt'] * (1.0 + 0.15 * self.kid)
+        ln = math.hypot(P['sx'] - P['hx'], P['sy'] - P['hy']) / 2 * P['bl'] + (9.8 if goat else (9.5 if ferret else (8.4 if rabbit else (10.5 if dog else 9.0))))
+        bt = (11.2 if goat else (11.4 if rabbit else 10.4)) * P['bt'] * (1.0 + 0.15 * self.kid)
+        rz = (9.4 if goat else (9.8 if rabbit else 8.6)) * P['bt'] * (1.0 + 0.15 * self.kid)
         ca_, sa_ = math.cos(ang), math.sin(ang)
         nx_, ny_ = -sa_, ca_
 
@@ -4921,7 +4980,7 @@ class Cat:
 
         # ---- tête (sphère aplatie) : peut se tourner indépendamment du corps
         hx0, hy0 = P['hdx'], P['hdy']
-        R = (12.0 if goat else (8.8 if ferret else (12.6 if dog else 12.4))) * (1.12 if cute else 1.0) * (1.0 + 0.3 * self.kid)
+        R = (12.0 if goat else (8.8 if ferret else (11.2 if rabbit else (12.6 if dog else 12.4)))) * (1.12 if cute else 1.0) * (1.0 + 0.3 * self.kid)
         if ferret and self.lick_w > 0.05:                    # toilette du furet : le cou se courbe de l'epaule jusqu'a la tete
             nk0 = (P['sx'] + 2.0, P['sy'] - 1.0)
             nk1 = (hx0, hy0 + 0.35 * R)
@@ -5115,6 +5174,74 @@ class Cat:
                 tq = HP(1.2, 0.0, 0.5)
                 self.mouth(c, tq[0] + 2 * u * (1 if math.cos(self.hyaw) >= 0 else -1), tq[1] + 4 * u)
 
+        def rabbit_ear(sd_):                                     # longue oreille (ou oreille tombante pour les beliers)
+            eb = self.earback
+            fl = self.ear * 0.3
+            lop = bool(co.get('lop'))
+            if lop:
+                b = (-0.10, sd_ * 0.70, -0.78)
+                t = (-0.35 - 0.3 * eb, sd_ * 1.45, 1.35 - 0.5 * eb + 0.15 * fl)
+            else:
+                b = (-0.10, sd_ * 0.46, -0.84)
+                t = (-0.30 - 0.9 * eb, sd_ * (0.62 + 0.75 * eb), -(2.75 - 0.9 * eb + 0.25 * fl))
+            wd = 0.34
+
+            def side(k):
+                pts = []
+                for q in range(7):
+                    tt = q / 6.0
+                    w = wd * math.sin(math.pi * (0.12 + 0.88 * tt) ** 0.8) * (1.0 if not lop else 1.1)
+                    cx = b[0] + (t[0] - b[0]) * tt
+                    cy = b[1] + (t[1] - b[1]) * tt + (0.0 if not lop else sd_ * 0.35 * math.sin(math.pi * tt))
+                    cz = b[2] + (t[2] - b[2]) * tt
+                    pts.append(HP(cx + k * w * 0.6, cy + k * w * 1.0, cz))
+                return pts
+            a, d = side(1), side(-1)
+            return [v for q in a + d[::-1] for v in q[:2]]
+
+        def rabbit_inner(sd_):
+            e = rabbit_ear(sd_)
+            ctr = (sum(e[0::2]) / (len(e) // 2), sum(e[1::2]) / (len(e) // 2))
+            return [ctr[0] + (e[i] - ctr[0]) * 0.55 if i % 2 == 0 else ctr[1] + (e[i] - ctr[1]) * 0.55 for i in range(len(e))]
+
+        def rabbit_face(fx):
+            lw_ = max(1, int(1.2 * u))
+            opn = self.yawn
+            fxx = max(0.5, fx)
+
+            def blob(p, rx, ry, fill, outline=ol, n=12):
+                c.create_polygon([v for q in range(n) for v in (p[0] + rx * math.cos(2 * PI * q / n), p[1] + ry * math.sin(2 * PI * q / n))],
+                                 fill=fill, outline=outline, width=max(1, int(0.8 * u)))
+            nose = HP(1.22, 0.0, 0.14)
+            c.create_line(nose[0], nose[1], *HP(1.18, 0.0, 0.36)[:2], fill=ol, width=lw_, capstyle=tk.ROUND)
+            for sd_ in (-1, 1):                                  # levre fendue
+                pts = [HP(1.18, 0.0, 0.36), HP(1.04, sd_ * 0.09, 0.48), HP(0.80, sd_ * 0.20, 0.44)]
+                c.create_line(*[v for q in pts for v in q[:2]], fill=ol, width=lw_, smooth=True, capstyle=tk.ROUND)
+                if vis(sd_ * 0.9, 0.3) > 0.0:                    # moustaches
+                    for k_ in range(3):
+                        a_, b_ = HP(0.98, sd_ * 0.30, 0.28 + k_ * 0.05), HP(0.80, sd_ * 1.15, 0.12 + k_ * 0.14)
+                        c.create_line(a_[0], a_[1], b_[0], b_[1], fill=ol, width=1)
+            if opn > 0.2:                                        # bouche ouverte
+                m = HP(0.98, 0.0, 0.56 + 0.06 * opn)
+                blob(m, 0.22 * R * u * fxx, (0.06 + 0.18 * opn) * R * u, '#8a2a3c')
+            if self.blep > 0.3 and opn <= 0.2:                   # langue tiree
+                tp_ = HP(0.98, 0.0, 0.55)
+                blob((tp_[0], tp_[1] + 0.12 * R * u * self.blep), 0.09 * R * u * fxx, 0.13 * R * u * self.blep, '#ff7f96')
+            for sd_ in (-1, 1):                                  # grandes dents du devant
+                tq = HP(1.08, sd_ * 0.07, 0.50)
+                c.create_polygon(tq[0] - 0.07 * R * u * fxx, tq[1], tq[0] + 0.07 * R * u * fxx, tq[1],
+                                 tq[0] + 0.07 * R * u * fxx, tq[1] + 0.20 * R * u, tq[0] - 0.07 * R * u * fxx, tq[1] + 0.20 * R * u,
+                                 fill='#fffdf6', outline=ol, width=1)
+            blob(nose, 0.16 * R * u * fxx, 0.11 * R * u, co.get('nose', '#d98c96'))
+            if cute or self.eyes == 'happy':                      # joues roses
+                for sd_ in (-1, 1):
+                    if vis(sd_ * 1.1, 0.25) > 0.05:
+                        bq = HP(0.5, sd_ * 0.86, 0.30)
+                        blob(bq, 0.15 * R * u * max(0.3, vis(sd_ * 1.1, 0.25)), 0.09 * R * u, '#ff9ab8', '', 12)
+            if self.mouth is not None:                           # balle dans la gueule
+                tq = HP(1.1, 0.0, 0.5)
+                self.mouth(c, tq[0] + 2 * u * (1 if math.cos(self.hyaw) >= 0 else -1), tq[1] + 4 * u)
+
         def head_f():
             shapes = []
             late = []
@@ -5127,6 +5254,11 @@ class Cat:
                 elif ferret:
                     near = self.V((l_[0] * sd_, 0.0, l_[2] * sd_))[2] >= 0
                     (late if near else shapes).append(('poly', ferret_ear(sd_), dog_earc, True))
+                elif rabbit:
+                    near = self.V((l_[0] * sd_, 0.0, l_[2] * sd_))[2] >= 0
+                    tg_ = late if near else shapes
+                    tg_.append(('poly', rabbit_ear(sd_), dog_earc, True))
+                    tg_.append(('poly', rabbit_inner(sd_), co.get('inner') or '#ffb3c1', False))
                 elif dog:
                     near = self.V((l_[0] * sd_, 0.0, l_[2] * sd_))[2] >= 0
                     (late if near else shapes).append(('poly', dog_ear(sd_), dog_earc, True))
@@ -5134,7 +5266,7 @@ class Cat:
                     shapes.append(('poly', ear_pts(sd_), earc, False))
             shapes.append(('poly', self.ell3((hx0, hy0, 0), ((f_[0] * Rx, 0, f_[2] * Rx), (0, Ry, 0), (l_[0] * Rz, 0, l_[2] * Rz)), 32, True), co.get('head') or base, False))
             if dog and vis(0.0, 0.1) > -0.05:                    # museau allonge
-                mz = (0.95, 0.58, 0.40, 0.46) if goat else ((0.85, 0.52, 0.34, 0.40) if ferret else (1.08, 0.68, 0.40, 0.50))
+                mz = (0.95, 0.58, 0.40, 0.46) if goat else ((0.85, 0.52, 0.34, 0.40) if ferret else ((0.80, 0.56, 0.38, 0.50) if rabbit else (1.08, 0.68, 0.40, 0.50)))
                 shapes.append(('poly', self.ell3((hx0 + f_[0] * R * mz[0], hy0 + 0.32 * R, f_[2] * R * mz[0]),
                                                  ((f_[0] * R * mz[1], 0, f_[2] * R * mz[1]), (0, R * mz[2], 0), (l_[0] * R * mz[3], 0, l_[2] * R * mz[3])), 24, True),
                                co['muzzle'] or base, False))
@@ -5171,11 +5303,11 @@ class Cat:
                 elif co['pat'] == 'calico':
                     c.create_polygon(self.ell3(surf(-0.8, -0.45), ((l_[0] * R * 0.42, 0, l_[2] * R * 0.42), (0, R * 0.34, 0), (f_[0] * 2, 0, f_[2] * 2)), 14, True), fill=co['p1'], outline='')
                 # yeux
-                er = (3.5 if ferret else (4.4 if dog else 4.7)) * (1.2 if cute else 1.0) * (1.0 + 0.3 * self.kid)
+                er = (3.5 if ferret else (4.8 if rabbit else (4.4 if dog else 4.7))) * (1.2 if cute else 1.0) * (1.0 + 0.3 * self.kid)
                 mode = self.expr if self.expr else (self.eyes if self.blink <= 0 else 'closed')
                 er0 = er
                 for sd_ in (-1, 1):
-                    al = sd_ * (0.66 if goat else (0.52 if ferret else (0.5 if dog else 0.56)))
+                    al = sd_ * (0.66 if goat else (0.52 if ferret else (0.6 if rabbit else (0.5 if dog else 0.56))))
                     ve = vis(al, 0.1)
                     if ve < 0.12:
                         continue
@@ -5225,6 +5357,8 @@ class Cat:
                     goat_face(max(0.22, vf))
                 elif ferret:
                     ferret_face(max(0.22, vf))
+                elif rabbit:
+                    rabbit_face(max(0.22, vf))
                 elif dog:
                     dog_face(max(0.22, vf))
                 else:
@@ -9493,7 +9627,7 @@ class CatPet:
         ct, L = self.cat, self.life
         u = self.u * 1.3                                         # un oeuf bien visible
         oy = getattr(self, 'egg_yoff', 0.0)
-        co = (DOG_COATS.get(ct.coat) or GOAT_COATS.get(ct.coat) or FERRET_COATS.get(ct.coat)
+        co = (DOG_COATS.get(ct.coat) or GOAT_COATS.get(ct.coat) or FERRET_COATS.get(ct.coat) or RABBIT_COATS.get(ct.coat)
               or (OCTO_COATS.get(ct.coat) if self.animal == 'octopus' else None) or COATS.get(ct.coat) or {})
         spot = co.get('dark', '#b98a5a')
         prog = clamp(1.0 - L.egg_t / L.EGG_TIME, 0.0, 1.0)
@@ -9696,7 +9830,7 @@ class CatPet:
             c.create_oval(hx + ct.dir * 10 * u - 1.5 * u, hy - 14 * u, hx + ct.dir * 10 * u + 1.5 * u, hy - 11 * u, fill='#ffffff', outline='#8a8a9a')
             c.create_oval(hx + ct.dir * 16 * u - 2.5 * u, hy - 22 * u, hx + ct.dir * 16 * u + 2.5 * u, hy - 17 * u, fill='#ffffff', outline='#8a8a9a')
             c.create_oval(bx - 15 * u, by - 12 * u, bx + 15 * u, by + 12 * u, fill='#ffffff', outline='#8a8a9a', width=2)
-            if self.animal in ('dog', 'goat'):
+            if self.animal in ('dog', 'goat', 'rabbit'):
                 if int(self.state_t / 3) % 2 == 0:
                     (draw_bone if self.animal == 'dog' else draw_carrot)(c, bx, by, u * 0.9)
                 else:
@@ -9714,7 +9848,7 @@ class CatPet:
             c.create_oval(bx - ct.dir * 14 * u, by + 22 * u, bx - ct.dir * 10 * u, by + 26 * u, fill='#ffffff', outline='#777777')
             c.create_oval(bx - ct.dir * 8 * u, by + 14 * u, bx - ct.dir * 2 * u, by + 20 * u, fill='#ffffff', outline='#777777')
             c.create_oval(bx - 16 * u, by - 12 * u, bx + 16 * u, by + 12 * u, fill='#ffffff', outline='#777777', width=2)
-            if self.animal in ('dog', 'goat'):
+            if self.animal in ('dog', 'goat', 'rabbit'):
                 (draw_bone if self.animal == 'dog' else draw_carrot)(c, bx, by, u)
             elif self.animal == 'octopus':
                 draw_shrimp(c, bx, by + 5 * u, u, 1, 0.0)
@@ -10478,6 +10612,85 @@ class GoatPet(DogPet):
         if self.cfg_save:
             try:
                 self.cfg_save({'animal': 'goat', 'gcoat': self.cat.coat, 'bx': self.bk.x, 'by': self.bk.y, 'scale': self.s,
+                               'sound': self.snd.on, 'volume': self.snd.volume, 'cute': self.cute, 'ambient': self.ambient})
+            except Exception:
+                pass
+
+
+
+
+class RabbitPet(DogPet):
+    """Lapin : il saute au lieu de marcher, tape du pied, creuse, grignote des carottes et fait des binkies."""
+    UK = 1.3
+    LOOK_STATES = DogPet.LOOK_STATES
+    FEED_PET = 'butt'                                            # les fesses se levent quand on le caresse en mangeant
+    POTTY = 'pellets'                                            # petites crottes la ou il est : a ramasser
+    HAPPY = ()
+    WORDS = {'Ouaf !': 'Toc toc !', 'WOUF !': 'TOC TOC TOC !', 'Wouf !': 'Toc toc !', 'Ouaf ?': 'Toc ?'}
+
+    def __init__(self, area, scale, getcursor, log=None, coat='lap_gris'):
+        super().__init__(area, scale, getcursor, log, coat)
+        self.animal = 'rabbit'
+        self.menu_ctx = 'rabbit'
+
+    # ------------------------------------------------------------------ utilitaires
+    def sound(self, name):
+        if name == 'purr':
+            name = 'snore' if self.state == 'sleep' else 'squeak'
+        elif name in ('meow', 'woof'):
+            name = 'thump' if name == 'woof' else 'squeak'
+        self.snd.play(name)
+
+    def say(self, text):
+        super().say(self.WORDS.get(text, text))
+
+    def set_state(self, name):
+        super().set_state(name)
+        self.cat.digging = (name == 'dig')
+
+    # ------------------------------------------------------------------ menu
+    def menu_items(self):
+        if self.menu_page == 'race':
+            return super().menu_items()
+        if self.menu_page == 'coat':
+            rows = [('Pelage', None)]
+            for k in RABBIT_ORDER:
+                rows.append((RABBIT_COATS[k]['name'] + ('   (actuel)' if k == self.cat.coat else ''), 'coat:' + k))
+            rows.append(('<  Retour', 'back'))
+            return rows
+        top = []
+        if self.menu_ctx == 'basket':
+            top = [('Sortir : une balle', 'prey:yarn'), ('Sortir : une mouche', 'prey:fly'),
+                   ('Sortir : un papillon', 'prey:butterfly'), ('Sortir : une souris', 'prey:mouse')]
+        return paged_menu(self.menu_page, self.animal, top + [
+            ('Faim : %d%%' % int(self.hunger * 100), None),
+            ('Race : ' + ANIMALS[self.animal] + '   >', 'race'),
+            ('Pelage : ' + RABBIT_COATS[self.cat.coat]['name'] + '   >', 'coat'),
+            ('Style mignon : ' + ('oui' if self.cute else 'non'), 'cute'),
+            ('Dormir', 'sleep'),
+            ('Taper du pied', 'bark'),
+            ('Se dresser', 'beg'),
+            ('Creuser', 'dig'),
+            ('Renifler', 'sniff'),
+            ('Se cacher derriere la fenetre', 'rim'),
+            ('Grimper a une fenetre', 'climb'),
+            ('Jouer a la balle', 'ball'),
+            ('Course folle', 'zoom'),
+            ('Donner a manger (gamelle)', 'feed'),
+            ('Proies spontanees : ' + ('oui' if self.ambient else 'non'), 'ambient'),
+            ('Taille +', 'size+'),
+            ('Taille -', 'size-'),
+            ('Son : ' + ('oui' if self.snd.on else 'coupe'), 'sound'),
+            ('Volume + (%d %%)' % int(round(self.snd.volume * 100)), 'vol+'),
+            ('Volume -', 'vol-'),
+            ('Reprendre' if self.paused else 'Pause', 'pause'),
+            ('Quitter', 'quit'),
+        ], self)
+
+    def save_config(self):
+        if self.cfg_save:
+            try:
+                self.cfg_save({'animal': 'rabbit', 'rcoat': self.cat.coat, 'bx': self.bk.x, 'by': self.bk.y, 'scale': self.s,
                                'sound': self.snd.on, 'volume': self.snd.volume, 'cute': self.cute, 'ambient': self.ambient})
             except Exception:
                 pass
@@ -11817,7 +12030,7 @@ def autostart_set(on):
         return True
     except Exception:
         return False
-MAMMALS = ('cat', 'dog', 'goat', 'ferret', 'octopus')            # les animaux qui ont une vie (oeuf, age, sauvegardes)
+MAMMALS = ('cat', 'dog', 'goat', 'ferret', 'rabbit', 'octopus')            # les animaux qui ont une vie (oeuf, age, sauvegardes)
 
 
 def coat_table(kind):
@@ -11830,6 +12043,8 @@ def coat_table(kind):
         return GOAT_COATS, 'gcoat', list(GOAT_COATS)
     if kind == 'ferret':
         return FERRET_COATS, 'fcoat', list(FERRET_COATS)
+    if kind == 'rabbit':
+        return RABBIT_COATS, 'rcoat', list(RABBIT_COATS)
     if kind == 'octopus':
         return OCTO_COATS, 'ocoat', OCTO_ORDER
     return COATS, 'coat', COAT_ORDER
@@ -12145,7 +12360,7 @@ class Chooser:
                     ct.update(0.04, 0, True)
                 self.model = ct
             else:
-                u = {'dog': 1.35, 'goat': 1.4, 'ferret': 1.45}.get(self.kind, 1.6)
+                u = {'dog': 1.35, 'goat': 1.4, 'ferret': 1.45, 'rabbit': 1.3}.get(self.kind, 1.6)
                 ct = Cat(150, 196, u, self.coats[self.kind])
                 ct.dir = 1
                 ct.view, ct.hlook = '3q', True
@@ -12502,8 +12717,8 @@ def run_launcher(cfg):
 
 # ============================================================================ PLUSIEURS ANIMAUX, RYTHME DE LA JOURNEE, SILENCE
 MULTI = {'slot': 1, 'add_cb': None, 'dismiss_cb': None, 'n': 0, 'max': 3}   # slot 1 = l'animal principal ; 2, 3 = compagnons
-HELLO_SND = {'cat': 'meow', 'dog': 'woof', 'goat': 'bleat_s', 'ferret': 'dook_s', 'octopus': 'blub'}
-KIND_NAME = {'spider': 'l araignee', 'cat': 'le chat', 'dog': 'le chien', 'goat': 'la chevre', 'ferret': 'le furet', 'octopus': 'le poulpe'}
+HELLO_SND = {'cat': 'meow', 'dog': 'woof', 'goat': 'bleat_s', 'ferret': 'dook_s', 'rabbit': 'squeak', 'octopus': 'blub'}
+KIND_NAME = {'spider': 'l araignee', 'cat': 'le chat', 'dog': 'le chien', 'goat': 'la chevre', 'ferret': 'le furet', 'rabbit': 'le lapin', 'octopus': 'le poulpe'}
 MOMENT_TXT = {'nuit': 'nuit, il a sommeil', 'matin': 'matin, plein d energie', 'jour': 'journee', 'soir': 'soir, il se calme'}
 MENU_ICONS = {
     'state': ('\u2665', '#ee7a9a'), 'rename': ('\u270e', '#c9b8ff'), 'feed': ('\u25cf', '#f0c24a'), 'treat': ('\u2605', '#f0c24a'),
@@ -12714,12 +12929,12 @@ def _wrap_action(cls):
     cls.menu_action = menu_action
 
 
-for _c in (CatPet, DogPet, GoatPet, FerretPet, OctopusPet):
+for _c in (CatPet, DogPet, GoatPet, FerretPet, RabbitPet, OctopusPet):
     if 'decide' in _c.__dict__:
         _wrap_decide(_c)
 _wrap_update(CatPet)
 _wrap_rows(CatPet)
-for _c in (Pet, CatPet, DogPet, GoatPet, FerretPet, OctopusPet):
+for _c in (Pet, CatPet, DogPet, GoatPet, FerretPet, RabbitPet, OctopusPet):
     if 'menu_action' in _c.__dict__:
         _wrap_action(_c)
 
@@ -13131,6 +13346,9 @@ def main():
             elif kind == 'octopus':
                 coat = shared.get('ocoat') if shared.get('ocoat') in OCTO_COATS else 'rose'
                 new = OctopusPet(area, old.s, old.getcur, log=old.log, coat=coat)
+            elif kind == 'rabbit':
+                coat = shared.get('rcoat') if shared.get('rcoat') in RABBIT_COATS else 'lap_gris'
+                new = RabbitPet(area, old.s, old.getcur, log=old.log, coat=coat)
             elif kind == 'goat':
                 coat = shared.get('gcoat') if shared.get('gcoat') in GOAT_COATS else 'caramel'
                 new = GoatPet(area, old.s, old.getcur, log=old.log, coat=coat)
