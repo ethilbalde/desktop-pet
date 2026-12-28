@@ -4884,7 +4884,7 @@ class Cat:
             if cw_ > 0.05:                                        # grimpe : coude / genou plie vers l'exterieur
                 pk = self.P3((hip[0] + foot[0]) / 2 + (-1.5 if li < 2 else 3.0) * cw_, (hip[1] + foot[1]) / 2 - (4.5 if li < 2 else 6.0) * cw_, zz)
 
-            def f(ph=ph, pf=pf, pk=pk, foot=foot, zz=zz, far=far):
+            def f(ph=ph, pf=pf, pk=pk, foot=foot, zz=zz, far=far, hip=hip, li=li):
                 lc, pc = (dim(legc), dim(pawc)) if far else (legc, pawc)
                 w0, w1 = (3.8 if goat else 3.5) * u * lk, (2.8 if goat else 3.0) * u * lk
                 if rabbit:                                       # pattes avant droites et fines, cuisse arriere large
@@ -4894,6 +4894,8 @@ class Cat:
                 else:
                     wm = (w0 + w1) / 2
                     legs = [('poly', self.capsule2(ph, pk, w0, wm), lc, False), ('poly', self.capsule2(pk, pf, wm, w1), lc, False)]
+                if rabbit and li >= 2:                           # cuisse : meme silhouette que la patte (pas de contour entre les deux)
+                    legs = [('poly', self.ell3((hip[0] + 1.5, hip[1] - 3.5, zz), ((10.6, 0, 0), (0, 10.6, 0), (0, 0, 5.2)), 24), lc, False)] + legs
                 sticker(legs + [
                          ('poly', (self.ell3((foot[0] + 1.0, foot[1] - 2.0, zz), ((3.6, 0, 0), (0, 3.0, 0), (0, 0, 3.3)), 16) if goat else
                                    (self.ell3((foot[0] + (4.2 if li >= 2 else 1.6), foot[1] - 1.4, zz), (((9.0 if li >= 2 else 4.0), 0, 0), (0, 2.8, 0), (0, 0, 3.2)), 16) if rabbit else
@@ -4947,9 +4949,6 @@ class Cat:
             if rabbit and s_y > -0.35:                           # poitrail creme, bien dessiné entre les pattes avant
                 c.create_polygon(self.ell3((P['sx'] + 2.5, P['sy'] + 3.5, 0.5), ((5.4, 0, 0), (0, 9.0, 0), (0, 0, rz * 0.62)), 18),
                                  fill=co['belly'], outline='')
-            if rabbit and co.get('haunch'):                      # cuisse : grosse ellipse sur la hanche
-                c.create_polygon(self.ell3((P['hx'] + 2.0, P['hy'] + 4.5, 0.0), ((11.0, 0, 0), (0, 11.5, 0), (0, 0, rz + 1.0)), 24),
-                                 fill=co['base'], outline=ol, width=max(1, int(1.0 * u)))
             if co['pat'] == 'tabby':                             # rayures qui font le tour du dos
                 for q in range(4):
                     tt = -0.6 + q * 0.4
