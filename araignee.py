@@ -4195,14 +4195,16 @@ FERRET_COATS = {
 }
 FERRET_ORDER = list(FERRET_COATS)
 RABBIT_COATS = {
-    'lap_gris': dict(name='Gris sauvage', base='#9a8468', dark='#5e4a34', head='#a58e70', ear='#8a7458', belly='#e8dcc8', paw='#6e5a42', muzzle='#e8dcc8',
-                 mask=None, tail='#fbf8f2', nose='#d98c96', ol='#3e2e1e', eye='#2a1a10', pat=None, inner='#f2b4bc', socks=False),
+    'lap_brun': dict(name='Brun clair', base='#c9a06c', dark='#a8693a', head='#cfa874', ear='#c28c5a', belly='#ecd3a6', paw='#b98a58', muzzle='#efd8ae',
+                     mask=None, tail='#f1e2c2', nose='#c9806a', ol='#5a3a1e', eye='#1a1210', pat=None, inner='#f6aa80', socks=False, haunch='#a8693a'),
+    'lap_gris': dict(name='Gris sauvage', base='#a89a84', dark='#5e4a34', head='#b0a28c', ear='#8a7458', belly='#e8dcc8', paw='#6e5a42', muzzle='#e8dcc8',
+                 mask=None, tail='#fbf8f2', nose='#d98c96', ol='#3e2e1e', eye='#1a1210', pat=None, inner='#f2b4bc', socks=False, haunch='#7a6650'),
     'lap_blanc': dict(name='Blanc', base='#fbf8f2', dark='#e2d8cc', head='#ffffff', ear='#f6efe6', belly='#ffffff', paw='#f0e8de', muzzle='#ffffff',
                   mask=None, tail='#ffffff', nose='#f09aa8', ol='#a09488', eye='#c4384c', pat=None, inner='#ffb3c1', socks=False),
     'lap_noir': dict(name='Noir', base='#2e2a2c', dark='#161214', head='#3a3436', ear='#262224', belly='#4a4446', paw='#161214', muzzle='#5a5456',
                  mask=None, tail='#3a3436', nose='#7a5a5e', ol='#0a0808', eye='#140c0a', pat=None, inner='#d9929c', socks=False),
-    'lap_fauve': dict(name='Fauve', base='#d98a42', dark='#9a5420', head='#e09850', ear='#c87a36', belly='#f6dcb4', paw='#b8682c', muzzle='#f6e4c4',
-                  mask=None, tail='#fbf3e6', nose='#d98c96', ol='#5a3010', eye='#3a2010', pat=None, inner='#ffb3c1', socks=False),
+    'lap_fauve': dict(name='Fauve', base='#e0a060', dark='#9a5420', head='#e6a868', ear='#c87a36', belly='#f6dcb4', paw='#b8682c', muzzle='#f6e4c4',
+                  mask=None, tail='#fbf3e6', nose='#d98c96', ol='#5a3010', eye='#2a1608', pat=None, inner='#ffb08a', socks=False, haunch='#c0702c'),
     'lap_chocolat': dict(name='Chocolat', base='#6a4630', dark='#3e2818', head='#7a5440', ear='#5a3a26', belly='#a07c5c', paw='#4a301e', muzzle='#b8946e',
                      mask=None, tail='#e8dccc', nose='#b8707a', ol='#22140a', eye='#2a1410', pat=None, inner='#e8aab4', socks=False),
     'lap_belier': dict(name='Belier gris (oreilles tombantes)', base='#b8b4b0', dark='#6a6664', head='#c4c0bc', ear='#9a9692', belly='#ece8e4', paw='#8a8684', muzzle='#ece8e4',
@@ -4885,6 +4887,8 @@ class Cat:
             def f(ph=ph, pf=pf, pk=pk, foot=foot, zz=zz, far=far):
                 lc, pc = (dim(legc), dim(pawc)) if far else (legc, pawc)
                 w0, w1 = (3.8 if goat else 3.5) * u * lk, (2.8 if goat else 3.0) * u * lk
+                if rabbit:                                       # pattes avant droites et fines, cuisse arriere large
+                    w0, w1 = ((2.9, 2.3) if li < 2 else (5.6, 3.0))[0] * u, ((2.9, 2.3) if li < 2 else (5.6, 3.0))[1] * u
                 if pk is None:
                     legs = [('poly', self.capsule2(ph, pf, w0, w1), lc, False)]
                 else:
@@ -4892,7 +4896,8 @@ class Cat:
                     legs = [('poly', self.capsule2(ph, pk, w0, wm), lc, False), ('poly', self.capsule2(pk, pf, wm, w1), lc, False)]
                 sticker(legs + [
                          ('poly', (self.ell3((foot[0] + 1.0, foot[1] - 2.0, zz), ((3.6, 0, 0), (0, 3.0, 0), (0, 0, 3.3)), 16) if goat else
-                                   self.ell3((foot[0] + 1.6, foot[1] - 1.5, zz), ((4.7 * lk, 0, 0), (0, 3.1 * lk, 0), (0, 0, 3.8 * lk)), 16)), pc, False)])
+                                   (self.ell3((foot[0] + (4.2 if li >= 2 else 1.6), foot[1] - 1.4, zz), (((9.0 if li >= 2 else 4.0), 0, 0), (0, 2.8, 0), (0, 0, 3.2)), 16) if rabbit else
+                                    self.ell3((foot[0] + 1.6, foot[1] - 1.5, zz), ((4.7 * lk, 0, 0), (0, 3.1 * lk, 0), (0, 0, 3.8 * lk)), 16))), pc, False)])
             items.append((dep, f))
 
         # ---- queue (fine, effilée) : balaie aussi sur le côté
@@ -4922,19 +4927,29 @@ class Cat:
         # ---- corps
         mx, my = (P['sx'] + P['hx']) / 2, (P['sy'] + P['hy']) / 2 - P['arc']
         ang = math.atan2(P['sy'] - P['hy'], P['sx'] - P['hx'])
-        ln = math.hypot(P['sx'] - P['hx'], P['sy'] - P['hy']) / 2 * P['bl'] + (9.8 if goat else (9.5 if ferret else (8.4 if rabbit else (10.5 if dog else 9.0))))
-        bt = (11.2 if goat else (11.4 if rabbit else 10.4)) * P['bt'] * (1.0 + 0.15 * self.kid)
-        rz = (9.4 if goat else (9.8 if rabbit else 8.6)) * P['bt'] * (1.0 + 0.15 * self.kid)
+        ln = math.hypot(P['sx'] - P['hx'], P['sy'] - P['hy']) / 2 * P['bl'] + (9.8 if goat else (9.5 if ferret else (7.4 if rabbit else (10.5 if dog else 9.0))))
+        bt = (11.2 if goat else (12.4 if rabbit else 10.4)) * P['bt'] * (1.0 + 0.15 * self.kid)
+        rz = (9.4 if goat else (10.6 if rabbit else 8.6)) * P['bt'] * (1.0 + 0.15 * self.kid)
         ca_, sa_ = math.cos(ang), math.sin(ang)
         nx_, ny_ = -sa_, ca_
 
         def torso_f():
             sticker([('poly', self.ell3((mx, my, 0), ((ca_ * ln, sa_ * ln, 0), (nx_ * bt, ny_ * bt, 0), (0, 0, rz)), 30), base, False),
                      ('poly', self.ell3((P['hx'] + 1, P['hy'] + 1.5, 0), ((8.6 * P['bt'], 0, 0), (0, 9.2 * P['bt'], 0), (0, 0, rz + 0.4)), 22), base, False)])
+            if rabbit and co.get('haunch'):                      # dos et grosse cuisse arriere plus foncés
+                c.create_polygon(self.ell3((mx - nx_ * bt * 0.30 - ca_ * ln * 0.05, my - ny_ * bt * 0.30 - sa_ * ln * 0.05, 0),
+                                           ((ca_ * ln * 0.92, sa_ * ln * 0.92, 0), (nx_ * bt * 0.72, ny_ * bt * 0.72, 0), (0, 0, rz * 0.98)), 26),
+                                 fill=co['haunch'], outline='')
             if s_y > -0.35:                                      # ventre / poitrail (caché vu de dos)
                 c.create_polygon(self.ell3((mx + nx_ * bt * 0.45, my + ny_ * bt * 0.45, 0),
                                            ((ca_ * ln * 0.78, sa_ * ln * 0.78, 0), (nx_ * bt * 0.5, ny_ * bt * 0.5, 0), (0, 0, rz * 0.72)), 20),
                                  fill=co['belly'], outline='')
+            if rabbit and s_y > -0.35:                           # poitrail creme, bien dessiné entre les pattes avant
+                c.create_polygon(self.ell3((P['sx'] + 2.5, P['sy'] + 3.5, 0.5), ((5.4, 0, 0), (0, 9.0, 0), (0, 0, rz * 0.62)), 18),
+                                 fill=co['belly'], outline='')
+            if rabbit and co.get('haunch'):                      # cuisse : grosse ellipse sur la hanche
+                c.create_polygon(self.ell3((P['hx'] + 2.0, P['hy'] + 4.5, 0.0), ((11.0, 0, 0), (0, 11.5, 0), (0, 0, rz + 1.0)), 24),
+                                 fill=co['haunch'], outline=ol, width=max(1, int(1.0 * u)))
             if co['pat'] == 'tabby':                             # rayures qui font le tour du dos
                 for q in range(4):
                     tt = -0.6 + q * 0.4
@@ -4980,7 +4995,7 @@ class Cat:
 
         # ---- tête (sphère aplatie) : peut se tourner indépendamment du corps
         hx0, hy0 = P['hdx'], P['hdy']
-        R = (12.0 if goat else (8.8 if ferret else (11.2 if rabbit else (12.6 if dog else 12.4)))) * (1.12 if cute else 1.0) * (1.0 + 0.3 * self.kid)
+        R = (12.0 if goat else (8.8 if ferret else (11.8 if rabbit else (12.6 if dog else 12.4)))) * (1.12 if cute else 1.0) * (1.0 + 0.3 * self.kid)
         if ferret and self.lick_w > 0.05:                    # toilette du furet : le cou se courbe de l'epaule jusqu'a la tete
             nk0 = (P['sx'] + 2.0, P['sy'] - 1.0)
             nk1 = (hx0, hy0 + 0.35 * R)
@@ -5266,7 +5281,7 @@ class Cat:
                     shapes.append(('poly', ear_pts(sd_), earc, False))
             shapes.append(('poly', self.ell3((hx0, hy0, 0), ((f_[0] * Rx, 0, f_[2] * Rx), (0, Ry, 0), (l_[0] * Rz, 0, l_[2] * Rz)), 32, True), co.get('head') or base, False))
             if dog and vis(0.0, 0.1) > -0.05:                    # museau allonge
-                mz = (0.95, 0.58, 0.40, 0.46) if goat else ((0.85, 0.52, 0.34, 0.40) if ferret else ((0.80, 0.56, 0.38, 0.50) if rabbit else (1.08, 0.68, 0.40, 0.50)))
+                mz = (0.95, 0.58, 0.40, 0.46) if goat else ((0.85, 0.52, 0.34, 0.40) if ferret else ((0.86, 0.60, 0.42, 0.52) if rabbit else (1.08, 0.68, 0.40, 0.50)))
                 shapes.append(('poly', self.ell3((hx0 + f_[0] * R * mz[0], hy0 + 0.32 * R, f_[2] * R * mz[0]),
                                                  ((f_[0] * R * mz[1], 0, f_[2] * R * mz[1]), (0, R * mz[2], 0), (l_[0] * R * mz[3], 0, l_[2] * R * mz[3])), 24, True),
                                co['muzzle'] or base, False))
@@ -10628,7 +10643,7 @@ class RabbitPet(DogPet):
     HAPPY = ()
     WORDS = {'Ouaf !': 'Toc toc !', 'WOUF !': 'TOC TOC TOC !', 'Wouf !': 'Toc toc !', 'Ouaf ?': 'Toc ?'}
 
-    def __init__(self, area, scale, getcursor, log=None, coat='lap_gris'):
+    def __init__(self, area, scale, getcursor, log=None, coat='lap_brun'):
         super().__init__(area, scale, getcursor, log, coat)
         self.animal = 'rabbit'
         self.menu_ctx = 'rabbit'
@@ -13347,7 +13362,7 @@ def main():
                 coat = shared.get('ocoat') if shared.get('ocoat') in OCTO_COATS else 'rose'
                 new = OctopusPet(area, old.s, old.getcur, log=old.log, coat=coat)
             elif kind == 'rabbit':
-                coat = shared.get('rcoat') if shared.get('rcoat') in RABBIT_COATS else 'lap_gris'
+                coat = shared.get('rcoat') if shared.get('rcoat') in RABBIT_COATS else 'lap_brun'
                 new = RabbitPet(area, old.s, old.getcur, log=old.log, coat=coat)
             elif kind == 'goat':
                 coat = shared.get('gcoat') if shared.get('gcoat') in GOAT_COATS else 'caramel'
