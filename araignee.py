@@ -4571,6 +4571,8 @@ class Cat:
                  ta=-3.0, curl=-0.05, amp=0.22, bl=1.0 + 0.22 * e, bt=0.93, arc=6.0 * (1 - e), gait=0.0)
         G['feet'] = [self._kf(self.FRONT_KF, phi), self._kf(self.FRONT_KF, phi + 0.05),
                      self._kf(self.HIND_KF, phi), self._kf(self.HIND_KF, phi + 0.05)]
+        if self.rabbit:                                      # le lapin ne galope pas comme un chat : il enchaine de grands bonds
+            return self.hop_params(phi, True)
         if self.ferret:
             # galop du furet : le corps s'etire tres long en vol, puis se replie en arche (dos rond) quand les pattes se rassemblent
             sx0 = G['sx']
@@ -4587,17 +4589,24 @@ class Cat:
             G['feet'] = [(fx * (1.45 + 0.35 * e), fy * 0.7) for fx, fy in G['feet']]
         return G
 
-    def hop_params(self, phi):
-        """Bond de lapin : pattes arriere ensemble qui poussent, corps qui s'etire en l'air, reception groupee."""
-        air = clamp((phi - 0.15) / 0.65, 0.0, 1.0)
+    def hop_params(self, phi, run=False):
+        """Bond de lapin : pattes arriere ensemble qui poussent, corps qui s'etire en l'air, reception groupee.
+        run : bonds de course (zoomies, poursuite) : plus longs et plus hauts, presque plus de pause au sol."""
+        air = clamp((phi - (0.05 if run else 0.15)) / (0.85 if run else 0.65), 0.0, 1.0)
         a = math.sin(PI * air)
-        yb = -9.0 * a
+        yb = -(13.0 if run else 9.0) * a
         fa = math.sin(PI * clamp(air * 1.2, 0.0, 1.0))               # les pattes avant partent et arrivent un peu avant
         hx_ = -12.0 * (1 - air) - 3.0 * air
         G = dict(sx=8 + 4 * a, sy=-16 + yb, hx=-8 - 4 * a, hy=-24 + yb - 2 * a, hdx=16 + 5 * a, hdy=-27 + yb * 0.9 - a,
                  ta=2.8, curl=0.0, amp=0.12, bl=1.0 + 0.2 * a, bt=1.0, arc=4.0 * (1 - a), gait=0.0)
         G['feet'] = [(15 + 7 * fa, -13 * fa), (17 + 7 * fa, -13 * fa + 0.5),
                      (hx_, -11 * a), (hx_ + 1.5, -11 * a + 0.5)]
+        if run:                                              # etirement maximal : le lapin s'allonge en vol
+            G['sx'] += 4 * a
+            G['hx'] -= 5 * a
+            G['hdx'] += 4 * a
+            G['bl'] += 0.15 * a
+            G['feet'] = [(fx + (6 * a if i < 2 else -7 * a), fy * 1.15) for i, (fx, fy) in enumerate(G['feet'])]
         return G
 
     def set_pose(self, name, rate=9.0):
@@ -10693,18 +10702,13 @@ class RabbitPet(DogPet):
     def _hop(self, dt):
         """Le lapin ne marche pas : il avance par bonds. La vitesse suit le bond (a l'arret au sol, il pousse en l'air)."""
         ct = self.cat
-        if self.state not in ('walk', 'follow') or abs(self.vx) < 1.0:
-            ct.hop_on = False
+        if self.state not in ('walk', 'follow') or abs(self.vx) < 1.0 or abs(self.vx) > 215 * (self.u / 1.75) * 0.9:
+            ct.hop_on = False                                    # (plus vite : c'est le galop, dessine en bonds plus longs)
             return
-        lim = 215 * (self.u / 1.75) * 0.9                       # jamais assez vite pour galoper : des bonds, pas des courses
-        self.vx = clamp(self.vx, -lim, lim)
         self.hop_ph = (getattr(self, 'hop_ph', 0.0) + dt / self.HOP_T) % 1.0
         air = clamp((self.hop_ph - 0.15) / 0.65, 0.0, 1.0)
         self.vx *= 2.4 * math.sin(PI * air)
         ct.hop_on, ct.hop_phi = True, self.hop_ph
-
-    def start_zoom(self):                                        # pas de course folle pour le lapin
-        return self.go_idle(random.uniform(1.5, 3.5))
 
     def st_walk(self, dt):
         super().st_walk(dt)
@@ -10741,6 +10745,7 @@ class RabbitPet(DogPet):
             ('Se cacher derriere la fenetre', 'rim'),
             ('Grimper a une fenetre', 'climb'),
             ('Jouer a la balle', 'ball'),
+            ('Course folle', 'zoom'),
             ('Donner a manger (gamelle)', 'feed'),
             ('Proies spontanees : ' + ('oui' if self.ambient else 'non'), 'ambient'),
             ('Taille +', 'size+'),
