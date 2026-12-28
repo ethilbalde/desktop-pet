@@ -4457,6 +4457,9 @@ class Cat:
         self._ly = None
         self.gal = 0.0            # poids du galop (0 = marche, 1 = galop complet)
         self.gph = 0.0            # phase du galop
+        self.hop_on = False       # lapin : il avance par petits bonds (pattes arriere ensemble)
+        self.hop_phi = 0.0
+        self.hop_w = 0.0
         self.goat = coat in GOAT_COATS
         self.ferret = coat in FERRET_COATS
         self.rabbit = coat in RABBIT_COATS
@@ -4584,6 +4587,19 @@ class Cat:
             G['feet'] = [(fx * (1.45 + 0.35 * e), fy * 0.7) for fx, fy in G['feet']]
         return G
 
+    def hop_params(self, phi):
+        """Bond de lapin : pattes arriere ensemble qui poussent, corps qui s'etire en l'air, reception groupee."""
+        air = clamp((phi - 0.15) / 0.65, 0.0, 1.0)
+        a = math.sin(PI * air)
+        yb = -9.0 * a
+        fa = math.sin(PI * clamp(air * 1.2, 0.0, 1.0))               # les pattes avant partent et arrivent un peu avant
+        hx_ = -12.0 * (1 - air) - 3.0 * air
+        G = dict(sx=8 + 4 * a, sy=-16 + yb, hx=-8 - 4 * a, hy=-24 + yb - 2 * a, hdx=16 + 5 * a, hdy=-27 + yb * 0.9 - a,
+                 ta=2.8, curl=0.0, amp=0.12, bl=1.0 + 0.2 * a, bt=1.0, arc=4.0 * (1 - a), gait=0.0)
+        G['feet'] = [(15 + 7 * fa, -13 * fa), (17 + 7 * fa, -13 * fa + 0.5),
+                     (hx_, -11 * a), (hx_ + 1.5, -11 * a + 0.5)]
+        return G
+
     def set_pose(self, name, rate=9.0):
         self.target = name
         self.rate = rate
@@ -4604,7 +4620,7 @@ class Cat:
             self.gp += dt * 0.6 * vx_abs / (self.sl * self.u)
         self.speed = vx_abs
         thr = 215 * (self.u / 1.75)
-        self.gal += ((1.0 if (grounded and vx_abs > thr) else 0.0) - self.gal) * min(1.0, dt * 8)
+        self.gal += ((1.0 if (grounded and vx_abs > thr and not self.hop_on) else 0.0) - self.gal) * min(1.0, dt * 8)
         if self.gal > 0.01:
             self.gph = (self.gph + dt * max(vx_abs, thr * 0.6) / (55 * self.u)) % 1.0
         gw = clamp(self.gal, 0.0, 1.0)
@@ -4619,6 +4635,14 @@ class Cat:
                     self.E[key] = val + (G[key] - val) * gw
         else:
             self.E = {k: (v if k != 'feet' else [tuple(f) for f in v]) for k, v in self.P.items()}
+        self.hop_w += ((1.0 if (self.hop_on and self.rabbit and grounded) else 0.0) - self.hop_w) * min(1.0, dt * 12)
+        if self.hop_w > 0.01:                                # lapin : par-dessus la pose, le cycle de bond
+            Hh, hw = self.hop_params(self.hop_phi), clamp(self.hop_w, 0.0, 1.0)
+            for key, val in list(self.E.items()):
+                if key == 'feet':
+                    self.E['feet'] = [(val[i][0] + (Hh['feet'][i][0] - val[i][0]) * hw, val[i][1] + (Hh['feet'][i][1] - val[i][1]) * hw) for i in range(4)]
+                else:
+                    self.E[key] = val + (Hh[key] - val) * hw
         self.clw += ((1.0 if self.climbing else 0.0) - self.clw) * min(1.0, dt * 10)
         if self.clw > 0.01:
             self.cph = (self.cph + dt * 2.3) % 1.0
@@ -4656,7 +4680,7 @@ class Cat:
                 tx, ty = E['sx'] + dx_ * reach / dd_, E['sy'] + dy_ * reach / dd_
             E['hdx'] += (tx - E['hdx']) * w_
             E['hdy'] += (ty - E['hdy']) * w_
-        if self.dog and self.P['gait'] > 0.3 and grounded and vx_abs > 3 and self.gal < 0.5:
+        if self.dog and self.P['gait'] > 0.3 and grounded and vx_abs > 3 and self.gal < 0.5 and self.hop_w < 0.05:
             up = 1.1 * math.sin(4 * PI * self.gp) * clamp(vx_abs / (60 * self.u / 1.75), 0.0, 1.0)   # le corps monte au passage des pattes
             self.E['sy'] -= up
             self.E['hy'] -= up
@@ -10661,6 +10685,34 @@ class RabbitPet(DogPet):
     def set_state(self, name):
         super().set_state(name)
         self.cat.digging = (name == 'dig')
+        self.cat.hop_on = False
+
+    # ------------------------------------------------------------------ deplacement par bonds
+    HOP_T = 0.55                                                 # duree d'un bond (s)
+
+    def _hop(self, dt):
+        """Le lapin ne marche pas : il avance par bonds. La vitesse suit le bond (a l'arret au sol, il pousse en l'air)."""
+        ct = self.cat
+        if self.state not in ('walk', 'follow') or abs(self.vx) < 1.0:
+            ct.hop_on = False
+            return
+        lim = 215 * (self.u / 1.75) * 0.9                       # jamais assez vite pour galoper : des bonds, pas des courses
+        self.vx = clamp(self.vx, -lim, lim)
+        self.hop_ph = (getattr(self, 'hop_ph', 0.0) + dt / self.HOP_T) % 1.0
+        air = clamp((self.hop_ph - 0.15) / 0.65, 0.0, 1.0)
+        self.vx *= 2.4 * math.sin(PI * air)
+        ct.hop_on, ct.hop_phi = True, self.hop_ph
+
+    def start_zoom(self):                                        # pas de course folle pour le lapin
+        return self.go_idle(random.uniform(1.5, 3.5))
+
+    def st_walk(self, dt):
+        super().st_walk(dt)
+        self._hop(dt)
+
+    def st_follow(self, dt):
+        super().st_follow(dt)
+        self._hop(dt)
 
     # ------------------------------------------------------------------ menu
     def menu_items(self):
@@ -10689,7 +10741,6 @@ class RabbitPet(DogPet):
             ('Se cacher derriere la fenetre', 'rim'),
             ('Grimper a une fenetre', 'climb'),
             ('Jouer a la balle', 'ball'),
-            ('Course folle', 'zoom'),
             ('Donner a manger (gamelle)', 'feed'),
             ('Proies spontanees : ' + ('oui' if self.ambient else 'non'), 'ambient'),
             ('Taille +', 'size+'),
